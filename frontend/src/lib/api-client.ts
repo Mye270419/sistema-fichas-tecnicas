@@ -18,7 +18,25 @@ import { ApiRequestError, extractApiErrorMessage, UNEXPECTED_ERROR_MESSAGE } fro
 
 const DEFAULT_API_URL = 'http://localhost:3001';
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL;
-const JSON_CONTENT_TYPE = 'application/json';
+const CONTENT_TYPE_HEADER = 'Content-Type';
+const JSON_MIME_TYPE = 'application/json';
+
+/**
+ * Construye las cabeceras válidas del request.
+ * - Usa el nombre canónico `Content-Type` (un nombre como `application/json`
+ *   rompe el fetch con `TypeError: Invalid name` en el navegador).
+ * - Solo se envía `Content-Type` cuando hay body, para que los GET/DELETE
+ *   sean requests simples y no disparen un preflight innecesario.
+ */
+function buildRequestHeaders(init: RequestInit): Headers {
+  const headers = new Headers(init.headers);
+
+  if (init.body !== undefined && init.body !== null) {
+    headers.set(CONTENT_TYPE_HEADER, JSON_MIME_TYPE);
+  }
+
+  return headers;
+}
 
 function buildQueryString(params: Record<string, string | number | undefined>): string {
   const searchParams = new URLSearchParams();
@@ -49,10 +67,7 @@ async function parseErrorBody(response: Response): Promise<ApiErrorBody | null> 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: {
-      [JSON_CONTENT_TYPE]: JSON_CONTENT_TYPE,
-      ...init.headers,
-    },
+    headers: buildRequestHeaders(init),
     cache: 'no-store',
   });
 

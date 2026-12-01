@@ -1,11 +1,22 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { resolveAllowedOrigins } from './config/cors.config';
+import { isOriginAllowed, resolveAllowedOrigins } from './config/cors.config';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 
 const DEFAULT_PORT = 3001;
 const DEFAULT_API_PREFIX = 'api';
+const DEVELOPMENT_ENVIRONMENT = 'development';
+
+function logBootstrapConfiguration(apiPrefix: string, allowedOrigins: string[]): void {
+  console.log(`[bootstrap] CORS permitido: ${allowedOrigins.join(', ')}`);
+  if (process.env.NODE_ENV !== DEVELOPMENT_ENVIRONMENT && allowedOrigins.length <= 2) {
+    console.warn(
+      '[bootstrap] ADVERTENCIA: FRONTEND_URL parece no estar configurado; ' +
+        'el navegador del frontend será bloqueado por CORS.',
+    );
+  }
+}
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
@@ -13,12 +24,13 @@ async function bootstrap(): Promise<void> {
   const apiPrefix = process.env.API_PREFIX ?? DEFAULT_API_PREFIX;
   app.setGlobalPrefix(apiPrefix);
 
-  const frontendUrl = process.env.FRONTEND_URL ?? '';
+  const allowedOrigins = resolveAllowedOrigins(process.env.FRONTEND_URL ?? '');
   app.enableCors({
-    origin: resolveAllowedOrigins(frontendUrl),
+    origin: (origin, callback) => callback(null, isOriginAllowed(origin, allowedOrigins)),
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     credentials: true,
   });
+  logBootstrapConfiguration(apiPrefix, allowedOrigins);
 
   app.useGlobalPipes(
     new ValidationPipe({
