@@ -1,0 +1,90 @@
+// ---------------------------------------------------------------------------
+// Prisma schema - Sistema de fichas técnicas por departamento
+// Base de datos: PostgreSQL serverless (Neon)
+// ---------------------------------------------------------------------------
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Tipos de dato soportados para los campos extras dinámicos.
+enum DepartmentFieldType {
+  TEXT
+  NUMBER
+  DATE
+  BOOLEAN
+  SELECT
+  TEXTAREA
+}
+
+// Estados posibles de una ficha técnica.
+enum TechnicalSheetStatus {
+  ACTIVE
+  IN_REVIEW
+  ARCHIVED
+}
+
+// Departamento que particiona el sistema (ej: CONT - Contaduría).
+model Department {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  fieldDefinitions DepartmentFieldDefinition[]
+  technicalSheets  TechnicalSheet[]
+
+  @@map("departments")
+}
+
+// Definición de un campo extra dinámico configurable por departamento.
+model DepartmentFieldDefinition {
+  id           String                @id @default(uuid())
+  departmentId String
+  fieldKey     String
+  label        String
+  fieldType    DepartmentFieldType
+  isRequired   Boolean               @default(false)
+  // Array de opciones permitidas únicamente cuando fieldType = SELECT.
+  options      Json?
+  displayOrder Int                   @default(0)
+  isActive     Boolean               @default(true)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@unique([departmentId, fieldKey])
+  @@index([departmentId, isActive, displayOrder])
+  @@map("department_field_definitions")
+}
+
+// Ficha técnica de un equipo/recurso perteneciente a un departamento.
+model TechnicalSheet {
+  id           String                @id @default(uuid())
+  code         String                @unique
+  departmentId String
+  title        String
+  assignedTo   String
+  location     String
+  status       TechnicalSheetStatus  @default(ACTIVE)
+  notes        String?
+  // Valores de los campos extras dinámicos (se preserva el historial).
+  extraValues  Json                  @default("{}")
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@index([departmentId, status])
+  @@index([assignedTo])
+  @@map("technical_sheets")
+}

@@ -1,0 +1,19 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { PrismaModule } from './prisma/prisma.module';
+import { DepartmentsModule } from './departments/departments.module';
+import { FieldDefinitionsModule } from './field-definitions/field-definitions.module';
+import { TechnicalSheetsModule } from './technical-sheets/technical-sheets.module';
+import { MetricsModule } from './metrics/metrics.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    PrismaModule,
+    DepartmentsModule,
+    FieldDefinitionsModule,
+    TechnicalSheetsModule,
+    MetricsModule,
+  ],
+})
+export class AppModule {}
