@@ -20,6 +20,7 @@ function logBootstrapConfiguration(apiPrefix: string, allowedOrigins: string[]):
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
+  app.enableShutdownHooks();
 
   const apiPrefix = process.env.API_PREFIX ?? DEFAULT_API_PREFIX;
   app.setGlobalPrefix(apiPrefix);

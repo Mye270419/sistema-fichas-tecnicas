@@ -5,8 +5,8 @@ import { PrismaService } from './prisma/prisma.service';
 
 /**
  * Test de humo: valida que el grafo de inyección de dependencias de todos
- * los módulos (departments, field-definitions, technical-sheets, metrics)
- * esté correctamente cableado sin necesidad de una base de datos real.
+ * los módulos esté correctamente cableado y que Render pueda consultar
+ * la ruta de salud sin realizar consultas a una base de datos real.
  */
 describe('AppModule (dependency wiring)', () => {
   let app: INestApplication | undefined;
@@ -18,7 +18,7 @@ describe('AppModule (dependency wiring)', () => {
     }
   });
 
-  it('boots the HTTP application with every module bound', async () => {
+  it('serves the uncached health endpoint with every module bound', async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
     })
@@ -30,8 +30,13 @@ describe('AppModule (dependency wiring)', () => {
       .compile();
 
     app = moduleFixture.createNestApplication();
-    await app.init();
+    app.setGlobalPrefix('api');
+    await app.listen(0, '127.0.0.1');
 
-    expect(app).toBeDefined();
+    const response = await fetch(`${await app.getUrl()}/api/health`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    await expect(response.json()).resolves.toEqual({ status: 'ok' });
   });
 });

@@ -136,13 +136,18 @@ npm run build
 
 ### 2. Render (backend NestJS)
 
-Crea un **Web Service** con estos valores:
+El repositorio incluye `render.yaml`: puedes importarlo como **Blueprint**
+para crear el backend en el plan gratuito, conectado a la BD existente en Neon.
+Configura `DATABASE_URL` y `FRONTEND_URL` cuando Render los solicite.
+Si creas el **Web Service** manualmente, utiliza estos valores:
 
 | Campo | Valor |
 | --- | --- |
 | Root Directory | `backend` |
-| Build Command | `npm install && npx prisma generate && npm run build` |
-| Start Command | `npx prisma migrate deploy && npm run prisma:seed && npm run start:prod` |
+| Build Command | `npm ci --include=dev && npm run prisma:generate && npm run build` |
+| Start Command | `npm run prisma:migrate:deploy && npm run start:prod` |
+| Health Check Path | `/api/health` |
+| Node Version | `22` |
 | Environment | `NODE_ENV=production`, `API_PREFIX=api` |
 
 Variables de entorno:
@@ -155,6 +160,19 @@ Variables de entorno:
 
 > El CORS resuelve `FRONTEND_URL` dinámicamente (admite varios orígenes
 > separados por comas) y siempre permite `localhost:3000` en desarrollo.
+
+`GET /api/health` devuelve `200` con `{ "status": "ok" }`, sin caché ni
+consultas a Neon. Comprueba que el servidor HTTP responde; no comprueba la
+disponibilidad de la base de datos. La aplicación cierra sus conexiones al
+recibir una señal de apagado.
+
+Las migraciones se ejecutan antes de iniciar el servidor. Si fallan, el comando
+no arranca la API. En planes que admitan `preDeployCommand`, pueden trasladarse
+a ese paso ([referencia de Render](https://render.com/docs/blueprint-spec)).
+
+El seed se ejecuta únicamente de forma manual con `npm run prisma:seed`, en una
+base destinada a demostraciones. Sus `upsert` actualizan registros existentes;
+ejecutarlo durante cada despliegue puede sobrescribir datos editados.
 
 ### 3. Vercel (frontend Next.js)
 
@@ -169,7 +187,23 @@ Variables de entorno:
 4. Deploy. Después apunta `FRONTEND_URL` del backend a la URL de Vercel y
    haz un redeploy para que el CORS quede actualizado.
 
+Configura `NEXT_PUBLIC_API_URL` antes del build. Si no está definida, el cliente
+utiliza `http://localhost:3001`, que solo sirve para el desarrollo local.
+
 **Orden recomendado:** Neon → Render → Vercel → actualizar `FRONTEND_URL`.
+
+## Pendientes de desarrollo
+
+- **Autenticación y permisos:** los controladores actuales permiten crear,
+  modificar y eliminar registros sin identificar al usuario. CORS no sustituye
+  el control de acceso.
+- **Códigos de fichas:** la generación consulta el último código y después
+  inserta. Dos altas simultáneas pueden elegir el mismo código. Además, el orden
+  lexicográfico deja de representar la secuencia al superar cuatro dígitos.
+- **Cobertura:** existen pruebas de helpers, CORS e integración de módulos;
+  faltan pruebas de las operaciones de negocio con PostgreSQL y del frontend.
+- **Configuración del frontend:** conviene validar la URL de la API para detectar
+  una variable ausente antes de desplegar.
 
 ## Decisiones de arquitectura (Clean Code / SOLID)
 
