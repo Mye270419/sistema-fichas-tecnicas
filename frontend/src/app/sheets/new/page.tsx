@@ -12,7 +12,7 @@ import { TechnicalSheetForm } from '@/components/forms/technical-sheet-form';
 
 export default function NewTechnicalSheetPage() {
   const router = useRouter();
-  const departmentsState = useResource(() => fetchDepartments(), []);
+  const departmentsState = useResource(() => fetchDepartments({ isActive: true }), []);
 
   if (departmentsState.isLoading) {
     return <LoadingState message="Cargando departamentos..." />;
@@ -33,17 +33,21 @@ export default function NewTechnicalSheetPage() {
           <span>Nueva</span>
         </nav>
         <h1 className="text-2xl font-bold text-slate-900">Nueva ficha técnica</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Seleccione un departamento para completar sus campos extras.
-        </p>
       </header>
 
       <Card>
-        <TechnicalSheetForm
-          departments={departmentsState.data ?? []}
-          onSaved={(sheet) => router.push(`/sheets/${sheet.id}`)}
-          onCancel={() => router.back()}
-        />
+        {departmentsState.data?.length ? (
+          <TechnicalSheetForm
+            departments={departmentsState.data}
+            onSaved={(sheet) => router.push(`/sheets/${sheet.id}`)}
+            onCancel={() => router.push('/sheets')}
+          />
+        ) : (
+          <p className="text-sm text-slate-700">
+            Para registrar una recepción, crea o activa un{' '}
+            <Link href="/departments" className="font-medium text-brand-700 underline">departamento</Link>.
+          </p>
+        )}
       </Card>
     </div>
   );

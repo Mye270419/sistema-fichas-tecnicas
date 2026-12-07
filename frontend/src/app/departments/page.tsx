@@ -31,55 +31,31 @@ function parseActiveFilter(filter: ActiveFilter): boolean | undefined {
   return undefined;
 }
 
-function buildDepartmentRows(
-  departments: Department[],
-  onEdit: (department: Department) => void,
-  onDelete: (department: Department) => void,
-) {
-  return departments.map((department) => (
-    <tr key={department.id} className="border-t border-slate-100 hover:bg-slate-50/70">
-      <td className="px-4 py-3 text-sm font-semibold text-slate-700">{department.code}</td>
-      <td className="px-4 py-3 text-sm text-slate-700">{department.name}</td>
-      <td className="max-w-xs truncate px-4 py-3 text-sm text-slate-500">
-        {department.description ?? '—'}
-      </td>
-      <td className="px-4 py-3 text-sm">
-        <span
-          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-            department.isActive
-              ? 'bg-emerald-100 text-emerald-700'
-              : 'bg-slate-200 text-slate-600'
-          }`}
-        >
-          {department.isActive ? 'Activo' : 'Inactivo'}
-        </span>
-      </td>
-      <td className="px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={`/departments/${department.id}/fields`}
-            className="text-xs font-medium text-brand-600 hover:underline"
-          >
-            Campos
-          </Link>
-          <button
-            type="button"
-            onClick={() => onEdit(department)}
-            className="text-xs font-medium text-slate-600 hover:underline"
-          >
-            Editar
-          </button>
-          <button
-            type="button"
-            onClick={() => onDelete(department)}
-            className="text-xs font-medium text-red-600 hover:underline"
-          >
-            Eliminar
-          </button>
-        </div>
-      </td>
-    </tr>
-  ));
+function DepartmentStatus({ active }: { active: boolean }) {
+  return (
+    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+      active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'
+    }`}>
+      {active ? 'Activo' : 'Inactivo'}
+    </span>
+  );
+}
+
+function DepartmentActions({ department, onEdit, onDelete }: {
+  department: Department;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4">
+      <Link href={`/departments/${department.id}/fields`}
+        className="inline-flex min-h-11 items-center text-sm font-medium text-brand-600 hover:underline">Campos</Link>
+      <button type="button" onClick={onEdit}
+        className="min-h-11 text-sm font-medium text-slate-700 hover:underline">Editar</button>
+      <button type="button" onClick={onDelete}
+        className="min-h-11 text-sm font-medium text-red-600 hover:underline">Eliminar</button>
+    </div>
+  );
 }
 
 export default function DepartmentsPage() {
@@ -111,6 +87,11 @@ export default function DepartmentsPage() {
     setEditingDepartment(null);
     setActionError(null);
     departmentsState.reload();
+  }
+
+  function editDepartment(department: Department) {
+    setIsCreating(false);
+    setEditingDepartment(department);
   }
 
   async function handleDelete(department: Department): Promise<void> {
@@ -213,29 +194,51 @@ export default function DepartmentsPage() {
           )}
 
         {departmentsState.data && departmentsState.data.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="text-xs uppercase text-slate-500">
-                  <th className="px-4 py-3">Código</th>
-                  <th className="px-4 py-3">Nombre</th>
-                  <th className="px-4 py-3">Descripción</th>
-                  <th className="px-4 py-3">Estado</th>
-                  <th className="px-4 py-3">Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {buildDepartmentRows(
-                  departmentsState.data,
-                  (department) => {
-                    setIsCreating(false);
-                    setEditingDepartment(department);
-                  },
-                  handleDelete,
-                )}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <ul className="space-y-3 md:hidden">
+              {departmentsState.data.map((department) => (
+                <li key={department.id} className="rounded-lg border border-slate-200 p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-slate-900">{department.code}</span>
+                    <DepartmentStatus active={department.isActive} />
+                  </div>
+                  <p className="mt-1 [overflow-wrap:anywhere]">{department.name}</p>
+                  {department.description && (
+                    <p className="mt-1 text-sm text-slate-500 [overflow-wrap:anywhere]">{department.description}</p>
+                  )}
+                  <DepartmentActions department={department} onEdit={() => editDepartment(department)}
+                    onDelete={() => handleDelete(department)} />
+                </li>
+              ))}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="text-xs uppercase text-slate-500">
+                    <th className="px-4 py-3">Código</th>
+                    <th className="px-4 py-3">Nombre</th>
+                    <th className="px-4 py-3">Descripción</th>
+                    <th className="px-4 py-3">Estado</th>
+                    <th className="px-4 py-3">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {departmentsState.data.map((department) => (
+                    <tr key={department.id} className="border-t border-slate-100 text-sm hover:bg-slate-50/70">
+                      <td className="px-4 py-3 font-semibold">{department.code}</td>
+                      <td className="px-4 py-3">{department.name}</td>
+                      <td className="max-w-xs truncate px-4 py-3 text-slate-500">{department.description ?? '—'}</td>
+                      <td className="px-4 py-3"><DepartmentStatus active={department.isActive} /></td>
+                      <td className="px-4 py-3">
+                        <DepartmentActions department={department} onEdit={() => editDepartment(department)}
+                          onDelete={() => handleDelete(department)} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
     </div>

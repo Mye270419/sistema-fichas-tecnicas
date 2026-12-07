@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { fetchDepartments, fetchTechnicalSheet } from '@/lib/api-client';
+import { fetchTechnicalSheet } from '@/lib/api-client';
 import { useResource } from '@/lib/hooks/use-resource';
 import { Card } from '@/components/ui/card';
 import { LoadingState } from '@/components/ui/loading-state';
@@ -15,18 +15,12 @@ export default function EditTechnicalSheetPage() {
   const sheetId = params.id;
 
   const sheetState = useResource(() => fetchTechnicalSheet(sheetId), [sheetId]);
-  const departmentsState = useResource(() => fetchDepartments(), []);
-
-  if (sheetState.isLoading || departmentsState.isLoading) {
+  if (sheetState.isLoading) {
     return <LoadingState message="Cargando ficha técnica..." />;
   }
 
   if (sheetState.error) {
     return <ErrorState message={sheetState.error} onRetry={sheetState.reload} />;
-  }
-
-  if (departmentsState.error) {
-    return <ErrorState message={departmentsState.error} onRetry={departmentsState.reload} />;
   }
 
   const sheet = sheetState.data;
@@ -50,17 +44,14 @@ export default function EditTechnicalSheetPage() {
           <span>Editar</span>
         </nav>
         <h1 className="text-2xl font-bold text-slate-900">Editar {sheet.code}</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Los campos extras se validan según la configuración actual del departamento.
-        </p>
       </header>
 
       <Card>
         <TechnicalSheetForm
-          departments={departmentsState.data ?? []}
+          departments={[]}
           initialSheet={sheet}
           onSaved={(savedSheet) => router.push(`/sheets/${savedSheet.id}`)}
-          onCancel={() => router.back()}
+          onCancel={() => router.push(`/sheets/${sheet.id}`)}
         />
       </Card>
     </div>

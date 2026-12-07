@@ -5,6 +5,7 @@ import {
   TECHNICAL_SHEET_STATUS_LABELS,
   TECHNICAL_SHEET_STATUS_OPTIONS,
 } from '@/lib/constants';
+import { MAINTENANCE_STATUS_LABELS } from '@/lib/maintenance';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 
@@ -30,7 +31,7 @@ const STATUS_OPTIONS = [
   { value: '', label: 'Todos los estados' },
   ...TECHNICAL_SHEET_STATUS_OPTIONS.map((status) => ({
     value: status,
-    label: TECHNICAL_SHEET_STATUS_LABELS[status],
+    label: `${MAINTENANCE_STATUS_LABELS[status]} / ${TECHNICAL_SHEET_STATUS_LABELS[status].toLowerCase()}`,
   })),
 ];
 
@@ -61,7 +62,7 @@ export function SheetFilters({ departments, value, onChange }: SheetFiltersProps
       />
       <Input
         label="Buscar"
-        placeholder="Código, título, responsable..."
+        placeholder="Equipo, serie, código..."
         value={value.search}
         onChange={(event) => onChange({ ...value, search: event.target.value })}
       />

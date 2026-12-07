@@ -79,12 +79,49 @@ model TechnicalSheet {
   notes        String?
   // Valores de los campos extras dinámicos (se preserva el historial).
   extraValues  Json                  @default("{}")
+  maintenance  Json?
+  revision     Int                   @default(0)
   createdAt    DateTime              @default(now())
   updatedAt    DateTime              @updatedAt
+  deletedAt    DateTime?
 
   department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  history    TechnicalSheetEvent[]
 
   @@index([departmentId, status])
   @@index([assignedTo])
   @@map("technical_sheets")
+}
+
+enum TechnicalSheetEventAction {
+  CREATED
+  UPDATED
+  RECORDED
+  CLOSED
+  PREEXISTING
+  DELETED
+}
+
+model TechnicalSheetEvent {
+  id        String                    @id @default(uuid())
+  sheetId   String
+  revision  Int
+  action    TechnicalSheetEventAction
+  author    String?
+  note      String?
+  changes   Json
+  createdAt DateTime                  @default(now())
+  sheet     TechnicalSheet            @relation(fields: [sheetId], references: [id], onDelete: Restrict)
+
+  @@unique([sheetId, revision])
+  @@map("technical_sheet_events")
+}
+
+model AuthSession {
+  tokenHash String   @id
+  username  String
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("auth_sessions")
 }

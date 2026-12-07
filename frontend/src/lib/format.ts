@@ -11,16 +11,36 @@ export function formatDate(isoDate: string): string {
   return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' }).format(date);
 }
 
-/** Formatea una fecha con hora para marcas de auditoría (createdAt/updatedAt). */
-export function formatDateTime(isoDateTime: string): string {
-  const date = new Date(isoDateTime);
+export const REPORT_TIME_ZONE = 'America/La_Paz';
+
+const dateTimeFormatter = new Intl.DateTimeFormat('es-BO', {
+  timeZone: REPORT_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** Muestra una marca de auditoría con fecha y hora de Bolivia. */
+export function formatDateTime(value: string | Date): string {
+  const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return isoDateTime;
+    return String(value);
   }
-  return new Intl.DateTimeFormat('es-CO', {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
+  return dateTimeFormatter.format(date);
+}
+
+export function excelDateTime(date: Date): number {
+  const values = Object.fromEntries(dateTimeFormatter.formatToParts(date).map(({ type, value }) => [type, value]));
+  const localClock = Date.UTC(
+    Number(values.year), Number(values.month) - 1, Number(values.day),
+    Number(values.hour), Number(values.minute), Number(values.second),
+  );
+  // Excel guarda la fecha como días desde su época y no almacena zona horaria.
+  return localClock / 86_400_000 + 25_569;
 }
 
 /**

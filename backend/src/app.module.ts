@@ -6,12 +6,14 @@ import { FieldDefinitionsModule } from './field-definitions/field-definitions.mo
 import { TechnicalSheetsModule } from './technical-sheets/technical-sheets.module';
 import { MetricsModule } from './metrics/metrics.module';
 import { HealthController } from './health/health.controller';
+import { AuthModule } from './auth/auth.module';
 
 @Module({
   controllers: [HealthController],
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
+    AuthModule,
     DepartmentsModule,
     FieldDefinitionsModule,
     TechnicalSheetsModule,

@@ -12,6 +12,7 @@ dist/
 
 # Prisma
 prisma/*.db
+.local-postgres/
 
 # Logs
 *.log

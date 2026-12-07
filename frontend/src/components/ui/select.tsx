@@ -37,7 +37,7 @@ export function Select({
       <select
         id={selectId}
         aria-invalid={error ? true : undefined}
-        className={`w-full rounded-lg border px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:cursor-not-allowed disabled:bg-slate-100 ${
+        className={`min-h-11 w-full rounded-lg border px-3 py-2 text-base text-slate-800 sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:cursor-not-allowed disabled:bg-slate-100 ${
           error ? 'border-red-400' : 'border-slate-300'
         } ${className}`}
         {...rest}

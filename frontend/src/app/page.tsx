@@ -21,7 +21,7 @@ export default function DashboardPage() {
             Métricas básicas de fichas técnicas por departamento.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href="/departments">
             <Button variant="secondary">Gestionar departamentos</Button>
           </Link>

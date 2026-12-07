@@ -13,8 +13,11 @@ import type {
   UpdateFieldDefinitionInput,
   UpdateTechnicalSheetInput,
   ApiErrorBody,
+  Session,
+  SheetExportRow,
 } from './types';
 import { ApiRequestError, extractApiErrorMessage, UNEXPECTED_ERROR_MESSAGE } from './errors';
+import { clearSessionToken, readSessionToken } from './session';
 
 const DEFAULT_API_URL = 'http://localhost:3001';
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL;
@@ -64,14 +67,20 @@ async function parseErrorBody(response: Response): Promise<ApiErrorBody | null> 
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, authenticated = true): Promise<T> {
+  const token = authenticated ? readSessionToken() : null;
+  const headers = buildRequestHeaders(init);
+  if (token) headers.set('Authorization', `Bearer ${token}`);
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: buildRequestHeaders(init),
+    headers,
     cache: 'no-store',
   });
 
   if (!response.ok) {
+    if (response.status === 401 && token && token === readSessionToken()) {
+      clearSessionToken();
+    }
     const errorBody = await parseErrorBody(response);
     throw new ApiRequestError(
       extractApiErrorMessage(errorBody) ?? UNEXPECTED_ERROR_MESSAGE,
@@ -85,6 +94,21 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   return (await response.json()) as T;
+}
+
+export function startSession(username: string, password: string) {
+  return request<Session & { token: string }>('/api/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ username, password }),
+  }, false);
+}
+
+export function fetchSession() {
+  return request<Session>('/api/auth/session');
+}
+
+export function endSession() {
+  return request<void>('/api/auth/session', { method: 'DELETE' });
 }
 
 // --- Departments ---
@@ -177,6 +201,11 @@ export async function fetchTechnicalSheets(
 
 export async function fetchTechnicalSheet(id: string): Promise<TechnicalSheet> {
   return request<TechnicalSheet>(`/api/technical-sheets/${id}`);
+}
+
+export function fetchTechnicalSheetExport({ departmentId, status, search }: TechnicalSheetFilters) {
+  const queryString = buildQueryString({ departmentId, status, search });
+  return request<SheetExportRow[]>(`/api/technical-sheets/export${queryString}`);
 }
 
 export async function createTechnicalSheet(

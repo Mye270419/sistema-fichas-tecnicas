@@ -18,3 +18,7 @@ services:
         sync: false
       - key: FRONTEND_URL
         sync: false
+      - key: AUTH_USERNAME
+        sync: false
+      - key: AUTH_PASSWORD
+        sync: false

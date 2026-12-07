@@ -28,7 +28,7 @@ export class MetricsService {
       }),
       this.prisma.technicalSheet.groupBy({
         by: ['departmentId', 'status'],
-        ...(departmentId ? { where: { departmentId } } : {}),
+        where: { deletedAt: null, departmentId },
         _count: { _all: true },
       }),
     ]);

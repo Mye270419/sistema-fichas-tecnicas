@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { PaginatedResponse, TechnicalSheet } from '@/lib/types';
-import { deleteTechnicalSheet, fetchDepartments, fetchTechnicalSheets } from '@/lib/api-client';
-import { toErrorMessage } from '@/lib/errors';
+import { deleteTechnicalSheet, fetchDepartments, fetchTechnicalSheetExport, fetchTechnicalSheets } from '@/lib/api-client';
 import { useResource } from '@/lib/hooks/use-resource';
 import { useDebouncedValue } from '@/lib/hooks/use-debounced-value';
 import { DEFAULT_PAGE_SIZE, SEARCH_DEBOUNCE_MS } from '@/lib/constants';
@@ -15,14 +14,44 @@ import { ErrorState } from '@/components/ui/error-state';
 import { EmptyState } from '@/components/ui/empty-state';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { SheetFilters, SheetFiltersState, EMPTY_SHEET_FILTERS } from '@/components/sheets/sheet-filters';
+import { SheetExportActions } from '@/components/sheets/sheet-export-actions';
+import { formatDateTime } from '@/lib/format';
+import { listSheetReport } from '@/lib/sheet-report';
+import { toErrorMessage } from '@/lib/errors';
 
-function SheetRow({
-  sheet,
-  onDelete,
-}: {
+interface SheetItemProps {
   sheet: TechnicalSheet;
-  onDelete: (sheet: TechnicalSheet) => void;
-}) {
+  deleteAction: ReactNode;
+}
+
+function SheetCard({ sheet, deleteAction }: SheetItemProps) {
+  return (
+    <li className="min-w-0 rounded-lg border border-slate-200 p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link href={`/sheets/${sheet.id}`} className="inline-flex min-h-11 items-center font-semibold text-brand-700 hover:underline">
+          {sheet.code}
+        </Link>
+        <StatusBadge status={sheet.status} maintenance={!!sheet.maintenance} />
+      </div>
+      <p className="mb-3 font-medium text-slate-900 [overflow-wrap:anywhere]">{sheet.title}</p>
+      <dl className="grid grid-cols-2 gap-3 text-sm">
+        <div className="min-w-0"><dt className="text-slate-500">Departamento</dt>
+          <dd className="[overflow-wrap:anywhere]">{sheet.department.name}</dd></div>
+        <div className="min-w-0"><dt className="text-slate-500">Solicitante</dt>
+          <dd className="[overflow-wrap:anywhere]">{sheet.assignedTo}</dd></div>
+        <div className="min-w-0"><dt className="text-slate-500">Ubicación</dt>
+          <dd className="[overflow-wrap:anywhere]">{sheet.location}</dd></div>
+        <div className="min-w-0"><dt className="text-slate-500">Registro</dt>
+          <dd><time dateTime={sheet.createdAt}>{formatDateTime(sheet.createdAt)}</time></dd></div>
+      </dl>
+      <div className="mt-3 flex justify-end border-t border-slate-100 pt-1">
+        {deleteAction}
+      </div>
+    </li>
+  );
+}
+
+function SheetRow({ sheet, deleteAction }: SheetItemProps) {
   return (
     <tr className="border-t border-slate-100 hover:bg-slate-50/70">
       <td className="px-4 py-3 text-sm font-semibold text-slate-700">{sheet.code}</td>
@@ -33,29 +62,20 @@ function SheetRow({
       <td className="px-4 py-3 text-sm text-slate-600">{sheet.assignedTo}</td>
       <td className="px-4 py-3 text-sm text-slate-600">{sheet.location}</td>
       <td className="px-4 py-3 text-sm">
-        <StatusBadge status={sheet.status} />
+        <StatusBadge status={sheet.status} maintenance={!!sheet.maintenance} />
+      </td>
+      <td className="px-4 py-3 text-sm text-slate-600">
+        <time dateTime={sheet.createdAt}>{formatDateTime(sheet.createdAt)}</time>
       </td>
       <td className="px-4 py-3">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-2">
           <Link
             href={`/sheets/${sheet.id}`}
             className="text-xs font-medium text-brand-600 hover:underline"
           >
             Ver
           </Link>
-          <Link
-            href={`/sheets/${sheet.id}/edit`}
-            className="text-xs font-medium text-slate-600 hover:underline"
-          >
-            Editar
-          </Link>
-          <button
-            type="button"
-            onClick={() => onDelete(sheet)}
-            className="text-xs font-medium text-red-600 hover:underline"
-          >
-            Eliminar
-          </button>
+          {deleteAction}
         </div>
       </td>
     </tr>
@@ -76,7 +96,7 @@ function Pagination({
   }
 
   return (
-    <div className="mt-4 flex items-center justify-between">
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
       <Button
         variant="secondary"
         disabled={page <= 1}
@@ -84,7 +104,7 @@ function Pagination({
       >
         Anterior
       </Button>
-      <span className="text-sm text-slate-500">
+      <span className="order-first w-full text-center text-sm text-slate-500 sm:order-none sm:w-auto">
         Página {page} de {totalPages}
       </span>
       <Button
@@ -101,18 +121,22 @@ function Pagination({
 export default function TechnicalSheetsPage() {
   const [filters, setFilters] = useState<SheetFiltersState>(EMPTY_SHEET_FILTERS);
   const [page, setPage] = useState(1);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ message: string; error: boolean } | null>(null);
 
   const debouncedSearch = useDebouncedValue(filters.search, SEARCH_DEBOUNCE_MS);
+  const query = {
+    departmentId: filters.departmentId || undefined,
+    status: filters.status || undefined,
+    search: debouncedSearch.trim() || undefined,
+  };
 
   const departmentsState = useResource(() => fetchDepartments(), []);
 
   const sheetsState = useResource<PaginatedResponse<TechnicalSheet>>(
     () =>
       fetchTechnicalSheets({
-        departmentId: filters.departmentId || undefined,
-        status: filters.status || undefined,
-        search: debouncedSearch.trim() || undefined,
+        ...query,
         page,
         limit: DEFAULT_PAGE_SIZE,
       }),
@@ -127,43 +151,62 @@ export default function TechnicalSheetsPage() {
     setFilters(nextFilters);
   }
 
-  async function handleDelete(sheet: TechnicalSheet): Promise<void> {
-    const confirmation = window.confirm(
-      `¿Eliminar la ficha ${sheet.code}? Esta acción no se puede deshacer.`,
-    );
-    if (!confirmation) {
-      return;
-    }
-
-    try {
-      await deleteTechnicalSheet(sheet.id);
-      setActionError(null);
-      sheetsState.reload();
-    } catch (caught: unknown) {
-      setActionError(toErrorMessage(caught));
-    }
-  }
-
   const sheets = sheetsState.data?.items ?? [];
   const meta = sheetsState.data?.meta;
 
+  useEffect(() => {
+    if (!sheetsState.isLoading && !sheetsState.error && meta?.page === page && page > meta.totalPages) {
+      setPage(meta.totalPages);
+    }
+  }, [meta, page, sheetsState.error, sheetsState.isLoading]);
+
+  async function handleDelete(sheet: TechnicalSheet): Promise<void> {
+    if (deletingId || !window.confirm(`¿Eliminar la ficha ${sheet.code}? Se retirará del listado y se conservará su bitácora.`)) return;
+
+    setNotice(null);
+    setDeletingId(sheet.id);
+    try {
+      await deleteTechnicalSheet(sheet.id);
+      setNotice({ message: `Se eliminó la ficha ${sheet.code}.`, error: false });
+      sheetsState.reload();
+    } catch (error) {
+      setNotice({ message: toErrorMessage(error), error: true });
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  function deleteAction(sheet: TechnicalSheet) {
+    return (
+      <button
+        type="button"
+        className="min-h-11 rounded-md px-2 text-sm font-medium text-red-700 hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-700 disabled:opacity-50"
+        aria-label={`Eliminar ficha ${sheet.code}`}
+        disabled={deletingId !== null}
+        onClick={() => void handleDelete(sheet)}
+      >
+        {deletingId === sheet.id ? 'Eliminando…' : 'Eliminar'}
+      </button>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="min-w-0 space-y-5 sm:space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Fichas técnicas</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Listado particionado por departamento, estado y responsable.
+            Recepciones y mantenimientos por departamento.
           </p>
         </div>
-        <Link href="/sheets/new">
-          <Button>Nueva ficha técnica</Button>
+        <Link href="/sheets/new" className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 sm:w-auto">
+          Nueva ficha técnica
         </Link>
       </header>
 
       <Card
         title="Filtros"
-        description="La búsqueda cubre código, título, responsable y ubicación."
+        description="Busca por equipo, solicitante, ubicación, serie o código de inventario."
       >
         <SheetFilters
           departments={departmentsState.data ?? []}
@@ -172,13 +215,19 @@ export default function TechnicalSheetsPage() {
         />
       </Card>
 
-      {actionError && (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
-          {actionError}
-        </p>
-      )}
-
       <Card title="Resultados" description={meta ? `${meta.total} ficha(s) encontrada(s).` : undefined}>
+        {notice && (
+          <p role={notice.error ? 'alert' : 'status'} className={`mb-4 rounded-lg px-3 py-2 text-sm ${notice.error ? 'bg-red-50 text-red-700' : 'bg-emerald-50 text-emerald-800'}`}>
+            {notice.message}
+          </p>
+        )}
+        <div className="mb-4">
+          <SheetExportActions
+            disabled={!meta?.total || sheetsState.isLoading || !!sheetsState.error || filters.search.trim() !== debouncedSearch.trim()}
+            report={async () => listSheetReport(await fetchTechnicalSheetExport(query))}
+          />
+          <p className="no-print mt-2 text-xs text-slate-500">La descarga incluye todos los resultados de los filtros.</p>
+        </div>
         {sheetsState.isLoading && <LoadingState message="Cargando fichas técnicas..." />}
 
         {sheetsState.error && (
@@ -199,22 +248,26 @@ export default function TechnicalSheetsPage() {
 
         {!sheetsState.isLoading && !sheetsState.error && sheets.length > 0 && (
           <>
-            <div className="overflow-x-auto">
+            <ul className="space-y-3 lg:hidden">
+              {sheets.map((sheet) => <SheetCard key={sheet.id} sheet={sheet} deleteAction={deleteAction(sheet)} />)}
+            </ul>
+            <div className="hidden overflow-x-auto lg:block">
               <table className="w-full text-left">
                 <thead>
                   <tr className="text-xs uppercase text-slate-500">
                     <th className="px-4 py-3">Código</th>
-                    <th className="px-4 py-3">Título</th>
+                    <th className="px-4 py-3">Equipo</th>
                     <th className="px-4 py-3">Departamento</th>
-                    <th className="px-4 py-3">Responsable</th>
+                    <th className="px-4 py-3">Solicitante</th>
                     <th className="px-4 py-3">Ubicación</th>
                     <th className="px-4 py-3">Estado</th>
+                    <th className="px-4 py-3">Registro</th>
                     <th className="px-4 py-3">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sheets.map((sheet) => (
-                    <SheetRow key={sheet.id} sheet={sheet} onDelete={handleDelete} />
+                    <SheetRow key={sheet.id} sheet={sheet} deleteAction={deleteAction(sheet)} />
                   ))}
                 </tbody>
               </table>

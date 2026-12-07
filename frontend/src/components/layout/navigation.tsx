@@ -21,21 +21,26 @@ function isItemActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function Navigation() {
+export function Navigation({ username, onLogout, isLoggingOut }: {
+  username: string;
+  onLogout: () => void;
+  isLoggingOut: boolean;
+}) {
   const pathname = usePathname();
 
   return (
-    <nav className="no-print sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
+    <nav aria-label="Navegación principal" className="no-print sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 sm:px-4">
         <Link href="/" className="text-base font-bold text-brand-700">
           Fichas Técnicas
         </Link>
-        <ul className="flex items-center gap-1 sm:gap-2">
+        <ul className="order-last flex w-full items-center justify-between gap-1 sm:order-none sm:w-auto sm:justify-start sm:gap-2">
           {NAVIGATION_ITEMS.map((item) => (
             <li key={item.href}>
               <Link
                 href={item.href}
-                className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                aria-current={isItemActive(pathname, item.href) ? 'page' : undefined}
+                className={`inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm ${
                   isItemActive(pathname, item.href)
                     ? 'bg-brand-50 text-brand-700'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -46,6 +51,15 @@ export function Navigation() {
             </li>
           ))}
         </ul>
+        <button
+          type="button"
+          disabled={isLoggingOut}
+          onClick={onLogout}
+          className="min-h-11 rounded-lg px-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50 sm:px-3"
+          title={`Sesión de ${username}`}
+        >
+          Cerrar sesión
+        </button>
       </div>
     </nav>
   );

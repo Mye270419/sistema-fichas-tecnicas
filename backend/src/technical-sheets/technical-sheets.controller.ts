@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
 import { TechnicalSheetsService } from './technical-sheets.service';
 import { CreateTechnicalSheetDto } from './dto/create-technical-sheet.dto';
@@ -17,6 +18,7 @@ import { UpdateTechnicalSheetDto } from './dto/update-technical-sheet.dto';
 import { TechnicalSheetQueryDto } from './dto/technical-sheet-query.dto';
 import { TechnicalSheetResponse } from './technical-sheets.mapper';
 import { PaginatedResponse } from '../common/mappers/pagination.mapper';
+import { AuthenticatedRequest } from '../auth/auth.guard';
 
 /**
  * Controlador delgado: enruta, valida parámetros HTTP y delega
@@ -33,27 +35,33 @@ export class TechnicalSheetsController {
     return this.technicalSheetsService.findAll(query);
   }
 
+  @Get('export')
+  findForExport(@Query() query: TechnicalSheetQueryDto) {
+    return this.technicalSheetsService.findForExport(query);
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string): Promise<TechnicalSheetResponse> {
     return this.technicalSheetsService.findById(id);
   }
 
   @Post()
-  create(@Body() dto: CreateTechnicalSheetDto): Promise<TechnicalSheetResponse> {
-    return this.technicalSheetsService.create(dto);
+  create(@Body() dto: CreateTechnicalSheetDto, @Req() request: AuthenticatedRequest): Promise<TechnicalSheetResponse> {
+    return this.technicalSheetsService.create(dto, request.session.username);
   }
 
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateTechnicalSheetDto,
+    @Req() request: AuthenticatedRequest,
   ): Promise<TechnicalSheetResponse> {
-    return this.technicalSheetsService.update(id, dto);
+    return this.technicalSheetsService.update(id, dto, request.session.username);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
-    await this.technicalSheetsService.remove(id);
+  remove(@Param('id', ParseUUIDPipe) id: string, @Req() request: AuthenticatedRequest): Promise<void> {
+    return this.technicalSheetsService.remove(id, request.session.username);
   }
 }

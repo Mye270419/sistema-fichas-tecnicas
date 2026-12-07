@@ -1,42 +1,24 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { TechnicalSheetStatus } from '@prisma/client';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, TechnicalSheetEventAction, TechnicalSheetStatus } from '@prisma/client';
 import { TechnicalSheetsRepository } from './technical-sheets.repository';
 import { DepartmentsService } from '../departments/departments.service';
 import { FieldDefinitionsService } from '../field-definitions/field-definitions.service';
 import { CreateTechnicalSheetDto } from './dto/create-technical-sheet.dto';
 import { UpdateTechnicalSheetDto } from './dto/update-technical-sheet.dto';
 import { TechnicalSheetQueryDto } from './dto/technical-sheet-query.dto';
+import { MaintenanceDto } from './dto/maintenance.dto';
 import {
-  PaginatedResponse,
   DEFAULT_LIMIT,
   DEFAULT_PAGE,
   toPaginatedResponse,
 } from '../common/mappers/pagination.mapper';
-import {
-  TechnicalSheetResponse,
-  toTechnicalSheetResponse,
-} from './technical-sheets.mapper';
-import {
-  ExtraValues,
-  FieldDefinitionInput,
-  validateExtraValues,
-} from './helpers/extra-values.validator';
-import {
-  coerceExtraValues,
-  mergeExtraValues,
-  toJsonRecord,
-  toInputJsonValue,
-} from './helpers/extra-values.merger';
-import { nextSheetCode } from './helpers/sheet-code.generator';
+import { toTechnicalSheetResponse } from './technical-sheets.mapper';
+import { ExtraValues, validateExtraValues } from './helpers/extra-values.validator';
+import { mergeExtraValues, toJsonRecord, toInputJsonValue } from './helpers/extra-values.merger';
 import { buildTechnicalSheetWhere } from './helpers/technical-sheet.filter';
-import { ErrorDetail } from '../common/filters/global-exception.filter';
+import { buildMaintenance, sheetChanges } from './helpers/maintenance';
 
-const EXTRA_VALUES_ERROR_MESSAGE = 'Los campos extras contienen errores.';
+const REVISION_CONFLICT = 'La ficha cambió desde que la abriste. Vuelve a cargarla antes de guardar.';
 
 @Injectable()
 export class TechnicalSheetsService {
@@ -46,117 +28,128 @@ export class TechnicalSheetsService {
     private readonly fieldDefinitionsService: FieldDefinitionsService,
   ) {}
 
-  async findAll(
-    query: TechnicalSheetQueryDto,
-  ): Promise<PaginatedResponse<TechnicalSheetResponse>> {
+  async findAll(query: TechnicalSheetQueryDto) {
     const page = query.page ?? DEFAULT_PAGE;
     const limit = query.limit ?? DEFAULT_LIMIT;
-
-    const where = buildTechnicalSheetWhere({
-      departmentId: query.departmentId,
-      status: query.status,
-      search: query.search,
-    });
-
+    const where = buildTechnicalSheetWhere(query);
     const { items, total } = await this.repository.findAll(where, page, limit);
     return toPaginatedResponse(items, page, limit, total, toTechnicalSheetResponse);
   }
 
-  async findById(id: string): Promise<TechnicalSheetResponse> {
-    const sheet = await this.findOrThrow(id);
-    return toTechnicalSheetResponse(sheet);
+  async findById(id: string) {
+    return toTechnicalSheetResponse(await this.findOrThrow(id));
   }
 
-  async create(dto: CreateTechnicalSheetDto): Promise<TechnicalSheetResponse> {
-    await this.departmentsService.findById(dto.departmentId);
-    const definitions = await this.loadActiveDefinitions(dto.departmentId);
+  findForExport(query: TechnicalSheetQueryDto) {
+    return this.repository.findForExport(buildTechnicalSheetWhere(query));
+  }
 
-    const incomingValues: ExtraValues = dto.extraValues ?? {};
-    this.assertExtraValuesAreValid(validateExtraValues(definitions, incomingValues));
+  remove(id: string, author: string): Promise<void> {
+    return this.repository.markDeleted(id, author);
+  }
 
-    const code = dto.code ?? (await this.generateSheetCode(dto.departmentId));
-    await this.ensureCodeIsAvailable(code);
+  async create(dto: CreateTechnicalSheetDto, author: string) {
+    const department = await this.departmentsService.findById(dto.departmentId);
+    const title = dto.title.trim();
+    const assignedTo = dto.assignedTo.trim();
+    const location = dto.location.trim();
+    const notes = dto.notes?.trim() || null;
+    const status = dto.status ?? TechnicalSheetStatus.ACTIVE;
+    const maintenance = dto.maintenance ? buildMaintenance(dto.maintenance, status, notes) : null;
+    const extraValues = await this.resolveExtras(dto.departmentId, {}, dto.extraValues, !!maintenance);
 
-    const sheet = await this.repository.create({
-      code,
+    return toTechnicalSheetResponse(await this.repository.create(department.code, dto.code ?? undefined, {
       department: { connect: { id: dto.departmentId } },
-      title: dto.title.trim(),
-      assignedTo: dto.assignedTo.trim(),
-      location: dto.location.trim(),
-      status: dto.status ?? TechnicalSheetStatus.ACTIVE,
-      notes: dto.notes ?? null,
-      extraValues: toInputJsonValue(coerceExtraValues(definitions, incomingValues)),
-    });
-
-    return toTechnicalSheetResponse(sheet);
+      title,
+      assignedTo,
+      location,
+      status,
+      notes,
+      maintenance: maintenance ?? Prisma.DbNull,
+      extraValues: toInputJsonValue(extraValues),
+      history: {
+        create: {
+          revision: 0,
+          action: TechnicalSheetEventAction.CREATED,
+          author,
+          changes: sheetChanges({}, { title, assignedTo, location, status, notes, maintenance, extraValues }),
+        },
+      },
+    }));
   }
 
-  async update(
-    id: string,
-    dto: UpdateTechnicalSheetDto,
-  ): Promise<TechnicalSheetResponse> {
+  async update(id: string, dto: UpdateTechnicalSheetDto, author: string) {
     const sheet = await this.findOrThrow(id);
-    const definitions = await this.loadActiveDefinitions(sheet.departmentId);
+    if (dto.revision != null && dto.revision !== sheet.revision) {
+      throw new ConflictException(REVISION_CONFLICT);
+    }
 
-    // Se fusionan valores históricos y enviados para no perder el historial
-    // de campos desactivados o eliminados, y se valida el resultado final.
-    const candidateValues = mergeExtraValues(
-      toJsonRecord(sheet.extraValues),
-      dto.extraValues ?? {},
-      definitions,
-    );
-    this.assertExtraValuesAreValid(validateExtraValues(definitions, candidateValues));
+    const title = dto.title?.trim() ?? sheet.title;
+    const assignedTo = dto.assignedTo?.trim() ?? sheet.assignedTo;
+    const location = dto.location?.trim() ?? sheet.location;
+    const notes = dto.notes === undefined ? sheet.notes : dto.notes?.trim() || null;
+    const status = dto.status ?? sheet.status;
+    const maintenanceInput = dto.maintenance ?? (sheet.maintenance as MaintenanceDto | null);
+    const maintenance = maintenanceInput ? buildMaintenance(maintenanceInput, status, notes) : null;
+    const previousExtras = toJsonRecord(sheet.extraValues) as Prisma.JsonObject;
+    const extraValues = dto.extraValues
+      ? await this.resolveExtras(sheet.departmentId, previousExtras, dto.extraValues, !!maintenance)
+      : previousExtras;
+    const changes = sheetChanges(sheet, { title, assignedTo, location, status, notes, maintenance, extraValues });
+    const note = dto.logNote?.trim() || null;
+    const hasChanges = Object.keys(changes).length > 0;
+    if (!hasChanges && !note) return toTechnicalSheetResponse(sheet);
 
-    const updated = await this.repository.update(sheet.id, {
-      title: dto.title?.trim(),
-      assignedTo: dto.assignedTo?.trim(),
-      location: dto.location?.trim(),
-      status: dto.status,
-      notes: dto.notes,
-      extraValues: toInputJsonValue(candidateValues),
-    });
+    const closed = sheet.status !== TechnicalSheetStatus.ARCHIVED && status === TechnicalSheetStatus.ARCHIVED;
+    const action = closed ? TechnicalSheetEventAction.CLOSED
+      : hasChanges ? TechnicalSheetEventAction.UPDATED : TechnicalSheetEventAction.RECORDED;
 
-    return toTechnicalSheetResponse(updated);
-  }
-
-  async remove(id: string): Promise<void> {
-    const sheet = await this.findOrThrow(id);
-    await this.repository.delete(sheet.id);
+    try {
+      return toTechnicalSheetResponse(await this.repository.update(id, sheet.revision, {
+        title,
+        assignedTo,
+        location,
+        status,
+        notes,
+        maintenance: maintenance ?? Prisma.DbNull,
+        extraValues: toInputJsonValue(extraValues),
+        revision: { increment: 1 },
+        history: {
+          create: { revision: sheet.revision + 1, action, author, note, changes },
+        },
+      }));
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && ['P2025', 'P2002'].includes(error.code)) {
+        throw new ConflictException(REVISION_CONFLICT);
+      }
+      throw error;
+    }
   }
 
   private async findOrThrow(id: string) {
     const sheet = await this.repository.findById(id);
-    if (!sheet) {
-      throw new NotFoundException('Ficha técnica no encontrada.');
-    }
+    if (!sheet) throw new NotFoundException('Ficha técnica no encontrada.');
     return sheet;
   }
 
-  private async loadActiveDefinitions(
+  private async resolveExtras(
     departmentId: string,
-  ): Promise<FieldDefinitionInput[]> {
-    return this.fieldDefinitionsService.findAll(departmentId, false);
-  }
+    previous: ExtraValues,
+    incoming: ExtraValues | undefined,
+    structured: boolean,
+  ): Promise<Prisma.JsonObject> {
+    if (structured && incoming == null) return previous as Prisma.JsonObject;
 
-  private async generateSheetCode(departmentId: string): Promise<string> {
-    const department = await this.departmentsService.findById(departmentId);
-    const lastCode = await this.repository.findLastCodeForDepartment(department.code);
-    return nextSheetCode(department.code, lastCode);
-  }
-
-  private async ensureCodeIsAvailable(code: string): Promise<void> {
-    const existing = await this.repository.findByCode(code);
-    if (existing) {
-      throw new ConflictException(`El código ${code} ya está en uso.`);
-    }
-  }
-
-  private assertExtraValuesAreValid(issues: ErrorDetail[]): void {
+    const definitions = await this.fieldDefinitionsService.findAll(departmentId, false);
+    const candidate = mergeExtraValues(previous, incoming ?? {}, definitions);
+    const rules = structured
+      ? definitions.map((definition) => ({ ...definition, isRequired: false }))
+      : definitions;
+    const issues = validateExtraValues(rules, candidate);
     if (issues.length > 0) {
-      throw new BadRequestException({
-        message: EXTRA_VALUES_ERROR_MESSAGE,
-        details: issues,
-      });
+      throw new BadRequestException({ message: 'Los campos extras contienen errores.', details: issues });
     }
+
+    return candidate as Prisma.JsonObject;
   }
 }

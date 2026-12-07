@@ -38,5 +38,8 @@ describe('AppModule (dependency wiring)', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-store');
     await expect(response.json()).resolves.toEqual({ status: 'ok' });
+
+    const protectedResponse = await fetch(`${await app.getUrl()}/api/auth/session`);
+    expect(protectedResponse.status).toBe(401);
   });
 });

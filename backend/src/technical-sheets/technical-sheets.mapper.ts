@@ -1,4 +1,4 @@
-import { Department, TechnicalSheet } from '@prisma/client';
+import { Department, Prisma, TechnicalSheet, TechnicalSheetEvent } from '@prisma/client';
 import { ExtraValues } from './helpers/extra-values.validator';
 import { toJsonRecord } from './helpers/extra-values.merger';
 
@@ -19,12 +19,16 @@ export interface TechnicalSheetResponse {
   status: TechnicalSheet['status'];
   notes: string | null;
   extraValues: ExtraValues;
+  maintenance: Prisma.JsonValue;
+  revision: number;
+  history?: Omit<TechnicalSheetEvent, 'sheetId'>[];
   createdAt: Date;
   updatedAt: Date;
 }
 
 export type TechnicalSheetWithDepartment = TechnicalSheet & {
   department: Department;
+  history?: TechnicalSheetEvent[];
 };
 
 /** Mapea una ficha técnica (con departamento incluido) al contrato de la API. */
@@ -46,6 +50,9 @@ export function toTechnicalSheetResponse(
     status: sheet.status,
     notes: sheet.notes,
     extraValues: toJsonRecord(sheet.extraValues),
+    maintenance: sheet.maintenance,
+    revision: sheet.revision,
+    history: sheet.history?.map(({ sheetId: _sheetId, ...event }) => event),
     createdAt: sheet.createdAt,
     updatedAt: sheet.updatedAt,
   };

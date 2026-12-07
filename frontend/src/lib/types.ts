@@ -15,6 +15,42 @@ export type TechnicalSheetStatus = 'ACTIVE' | 'IN_REVIEW' | 'ARCHIVED';
 
 export type ExtraValues = Record<string, unknown>;
 
+export type EquipmentType = 'DESKTOP' | 'LAPTOP' | 'PRINTER' | 'PERIPHERAL' | 'OTHER';
+export type BackupStatus = 'PENDING' | 'DONE' | 'NOT_DONE' | 'NOT_APPLICABLE';
+
+export interface Maintenance {
+  equipmentType: EquipmentType;
+  brand?: string;
+  serialNumber?: string;
+  assetCode?: string;
+  processor?: string;
+  screen?: string;
+  keyboard?: string;
+  peripherals?: string;
+  backupStatus: BackupStatus;
+  backupName?: string;
+  backupSize?: string;
+  filesToKeep?: string;
+  resolution?: string;
+  installedPrograms?: string;
+  restored?: boolean;
+}
+
+export interface SheetHistoryEvent {
+  id: string;
+  revision: number;
+  action: 'CREATED' | 'UPDATED' | 'RECORDED' | 'CLOSED' | 'PREEXISTING' | 'DELETED';
+  author: string | null;
+  note: string | null;
+  changes: Record<string, { before: unknown; after: unknown }>;
+  createdAt: string;
+}
+
+export interface Session {
+  username: string;
+  expiresAt: string;
+}
+
 export interface Department {
   id: string;
   code: string;
@@ -56,6 +92,9 @@ export interface TechnicalSheet {
   status: TechnicalSheetStatus;
   notes: string | null;
   extraValues: ExtraValues;
+  maintenance: Maintenance | null;
+  revision: number;
+  history?: SheetHistoryEvent[];
   createdAt: string;
   updatedAt: string;
 }
@@ -66,6 +105,14 @@ export interface PageMeta {
   total: number;
   totalPages: number;
 }
+
+export type SheetExportRow = Pick<
+  TechnicalSheet,
+  'code' | 'title' | 'assignedTo' | 'location' | 'status' | 'createdAt' | 'updatedAt'
+> & {
+  department: Pick<DepartmentSummary, 'code' | 'name'>;
+  hasMaintenance: boolean;
+};
 
 export interface PaginatedResponse<T> {
   items: T[];
@@ -136,6 +183,7 @@ export interface CreateTechnicalSheetInput {
   status?: TechnicalSheetStatus;
   notes?: string;
   extraValues?: ExtraValues;
+  maintenance?: Maintenance;
 }
 
 export interface UpdateTechnicalSheetInput {
@@ -145,6 +193,9 @@ export interface UpdateTechnicalSheetInput {
   status?: TechnicalSheetStatus;
   notes?: string;
   extraValues?: ExtraValues;
+  maintenance?: Maintenance;
+  revision?: number;
+  logNote?: string;
 }
 
 export interface TechnicalSheetFilters {

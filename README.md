@@ -1,8 +1,7 @@
 # Sistema de Fichas Técnicas por Departamento
 
-Gestión de fichas técnicas particionadas por departamento, con **campos extras
-dinámicos por área**, validación estricta en servidor e interfaz reactiva
-tipada de extremo a extremo.
+Registro de recepción, mantenimiento y cierre de equipos por departamento,
+con acceso para soporte y bitácora por ficha.
 
 ## Stack tecnológico
 
@@ -54,11 +53,10 @@ sistema-fichas-tecnicas/
 ```bash
 cd backend
 cp .env.example .env        # Windows: copy .env.example .env
-# Edita .env y define DATABASE_URL, FRONTEND_URL y PORT
-npm install
+# Configura DATABASE_URL, FRONTEND_URL, AUTH_USERNAME y AUTH_PASSWORD en .env
+npm ci
 npm run prisma:generate
 npm run prisma:migrate:dev  # Crea las tablas
-npm run prisma:seed         # Crea CONT, RRHH, TI + campos y fichas de ejemplo
 npm run start:dev           # http://localhost:3001/api
 ```
 
@@ -68,7 +66,7 @@ npm run start:dev           # http://localhost:3001/api
 cd frontend
 cp .env.example .env.local  # Windows: copy .env.example .env.local
 # Define NEXT_PUBLIC_API_URL=http://localhost:3001
-npm install
+npm ci
 npm run dev                  # http://localhost:3000
 ```
 
@@ -87,14 +85,23 @@ npm run build
 
 ## Contratos de la API (prefijo `/api`)
 
+Salud e inicio de sesión son públicos. Las demás rutas usan
+`Authorization: Bearer <token>`. Las sesiones caducan a las ocho horas y se
+revocan al cerrar sesión. El nombre de la cuenta de soporte se guarda en cada
+movimiento de la ficha.
+
 | Método | Ruta | Descripción |
 | --- | --- | --- |
+| `POST` | `/auth/login` | Recibe `username` y `password`, devuelve sesión |
+| `GET`/`DELETE` | `/auth/session` | Consultar o cerrar la sesión |
 | `GET`/`POST` | `/departments` | Listar (filtro `search`, `isActive`) y crear |
 | `GET`/`PATCH`/`DELETE` | `/departments/:id` | Detalle, actualizar y eliminar |
 | `GET`/`POST` | `/departments/:departmentId/field-definitions` | Campos extras del área (`includeInactive=true`) |
 | `PATCH`/`DELETE` | `/field-definitions/:id` | Editar/eliminar un campo extra |
 | `GET`/`POST` | `/technical-sheets` | Listado paginado (`departmentId`, `status`, `search`, `page`, `limit`) y creación |
-| `GET`/`PATCH`/`DELETE` | `/technical-sheets/:id` | Detalle, actualización y eliminación |
+| `GET` | `/technical-sheets/export` | Datos de todas las fichas que coinciden con el departamento, estado y búsqueda |
+| `GET`/`PATCH` | `/technical-sheets/:id` | Detalle con bitácora y actualización |
+| `DELETE` | `/technical-sheets/:id` | Retira la ficha del sistema y registra la eliminación en su bitácora |
 | `GET` | `/metrics/overview` | Métricas por departamento (total, activas, en revisión, archivadas) |
 
 **Contrato de error único** (filtro global):
@@ -110,6 +117,23 @@ npm run build
 ```
 
 ## Reglas de negocio clave
+
+Desde el listado se pueden descargar todos los resultados de los filtros
+en PDF o Excel (`.xlsx`). Desde el detalle también se puede descargar una
+ficha con su bitácora. Los archivos muestran fecha y hora de Bolivia.
+
+- **Recepción.** Crea o activa un departamento desde la interfaz. Registra el
+  equipo, solicitante, ubicación, problema descrito por quien pidió soporte y
+  los accesorios recibidos. El número de serie y código de inventario son
+  opcionales. La ficha tiene su propio código, generado automáticamente.
+- **Mantenimiento.** Puedes guardar notas de avance. Si se hizo un respaldo,
+  registra su nombre y tamaño con unidad, por ejemplo `2,5 GB`. Usa el campo
+  de archivos a conservar para anotar los nombres o rutas que indicó el
+  solicitante.
+- **Cierre.** Confirma el estado del respaldo, documenta qué se hizo y cómo se
+  resolvió el problema. Puedes anotar programas instalados y marcar si se
+  restableció el equipo. Los movimientos guardan fecha, cuenta y valores
+  modificados. Las fichas se conservan con su bitácora.
 
 - **Código automático**: si no se envía `code`, se genera `DEPARTAMENTO-0001`
   a partir del último emitido para ese departamento.
@@ -138,7 +162,8 @@ npm run build
 
 El repositorio incluye `render.yaml`: puedes importarlo como **Blueprint**
 para crear el backend en el plan gratuito, conectado a la BD existente en Neon.
-Configura `DATABASE_URL` y `FRONTEND_URL` cuando Render los solicite.
+Configura `DATABASE_URL`, `FRONTEND_URL`, `AUTH_USERNAME` y `AUTH_PASSWORD`
+cuando Render los solicite.
 Si creas el **Web Service** manualmente, utiliza estos valores:
 
 | Campo | Valor |
@@ -156,6 +181,8 @@ Variables de entorno:
 | --- | --- |
 | `DATABASE_URL` | Connection string de Neon (`sslmode=require`) |
 | `FRONTEND_URL` | URL de Vercel, ej. `https://tu-frontend.vercel.app` |
+| `AUTH_USERNAME` | Nombre de la cuenta interna de soporte |
+| `AUTH_PASSWORD` | Contraseña de soporte, de 12 a 200 caracteres |
 | `PORT` | Lo inyecta Render automáticamente |
 
 > El CORS resuelve `FRONTEND_URL` dinámicamente (admite varios orígenes
@@ -191,19 +218,6 @@ Configura `NEXT_PUBLIC_API_URL` antes del build. Si no está definida, el client
 utiliza `http://localhost:3001`, que solo sirve para el desarrollo local.
 
 **Orden recomendado:** Neon → Render → Vercel → actualizar `FRONTEND_URL`.
-
-## Pendientes de desarrollo
-
-- **Autenticación y permisos:** los controladores actuales permiten crear,
-  modificar y eliminar registros sin identificar al usuario. CORS no sustituye
-  el control de acceso.
-- **Códigos de fichas:** la generación consulta el último código y después
-  inserta. Dos altas simultáneas pueden elegir el mismo código. Además, el orden
-  lexicográfico deja de representar la secuencia al superar cuatro dígitos.
-- **Cobertura:** existen pruebas de helpers, CORS e integración de módulos;
-  faltan pruebas de las operaciones de negocio con PostgreSQL y del frontend.
-- **Configuración del frontend:** conviene validar la URL de la API para detectar
-  una variable ausente antes de desplegar.
 
 ## Decisiones de arquitectura (Clean Code / SOLID)
 

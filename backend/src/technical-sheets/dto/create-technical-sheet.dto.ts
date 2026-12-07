@@ -1,6 +1,5 @@
 import {
   IsEnum,
-  IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
@@ -8,8 +7,13 @@ import {
   Matches,
   MaxLength,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
 import { TechnicalSheetStatus } from '@prisma/client';
+import { MaintenanceDto } from './maintenance.dto';
+
+const trimText = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
 
 export const SHEET_CODE_PATTERN = /^[A-Z0-9]{2,10}-\d{1,6}$/;
 export const SHEET_CODE_MESSAGE =
@@ -25,16 +29,19 @@ export class CreateTechnicalSheetDto {
   departmentId!: string;
 
   @IsString()
+  @Transform(trimText)
   @MinLength(3)
   @MaxLength(120)
   title!: string;
 
   @IsString()
+  @Transform(trimText)
   @MinLength(2)
   @MaxLength(80)
   assignedTo!: string;
 
   @IsString()
+  @Transform(trimText)
   @MinLength(2)
   @MaxLength(120)
   location!: string;
@@ -53,4 +60,10 @@ export class CreateTechnicalSheetDto {
   @IsOptional()
   @IsObject()
   extraValues?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => MaintenanceDto)
+  maintenance?: MaintenanceDto;
 }

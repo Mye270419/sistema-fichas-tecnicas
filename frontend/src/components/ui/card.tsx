@@ -9,9 +9,9 @@ interface CardProps {
 
 export function Card({ title, description, actions, children }: CardProps) {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white shadow-sm">
       {(title || actions) && (
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-3 py-4 sm:px-5">
           <div>
             {title && <h2 className="text-base font-semibold text-slate-800">{title}</h2>}
             {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
@@ -19,7 +19,7 @@ export function Card({ title, description, actions, children }: CardProps) {
           {actions && <div className="flex items-center gap-2">{actions}</div>}
         </header>
       )}
-      <div className="px-5 py-4">{children}</div>
+      <div className="px-3 py-4 sm:px-5">{children}</div>
     </section>
   );
 }

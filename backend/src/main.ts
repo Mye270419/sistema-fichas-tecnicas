@@ -45,7 +45,7 @@ async function bootstrap(): Promise<void> {
   app.useGlobalFilters(new GlobalExceptionFilter());
 
   const port = Number(process.env.PORT ?? DEFAULT_PORT);
-  await app.listen(port);
+  await app.listen(port, process.env.HOST ?? '0.0.0.0');
   console.log(`[bootstrap] API escuchando en http://localhost:${port}/${apiPrefix}`);
 }
 

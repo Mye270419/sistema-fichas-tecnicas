@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { Navigation } from '@/components/layout/navigation';
+import { SessionGate } from '@/components/layout/session-gate';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -8,8 +8,7 @@ export const metadata: Metadata = {
     default: 'Sistema de Fichas Técnicas',
     template: '%s | Fichas Técnicas',
   },
-  description:
-    'Gestión de fichas técnicas particionadas por departamento con campos extras dinámicos.',
+  description: 'Recepción, mantenimiento y bitácora de equipos por departamento.',
 };
 
 interface RootLayoutProps {
@@ -20,11 +19,7 @@ export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="es">
       <body className="min-h-screen">
-        <Navigation />
-        <main className="mx-auto max-w-7xl px-4 py-8">{children}</main>
-        <footer className="no-print mx-auto max-w-7xl px-4 pb-8 text-center text-xs text-slate-400">
-          Sistema de Fichas Técnicas por Departamento
-        </footer>
+        <SessionGate>{children}</SessionGate>
       </body>
     </html>
   );

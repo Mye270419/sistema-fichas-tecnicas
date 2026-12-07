@@ -13,7 +13,7 @@ export interface TechnicalSheetFilters {
 export function buildTechnicalSheetWhere(
   filters: TechnicalSheetFilters,
 ): Prisma.TechnicalSheetWhereInput {
-  const where: Prisma.TechnicalSheetWhereInput = {};
+  const where: Prisma.TechnicalSheetWhereInput = { deletedAt: null };
 
   if (filters.departmentId) {
     where.departmentId = filters.departmentId;
@@ -30,6 +30,8 @@ export function buildTechnicalSheetWhere(
       { title: { contains: term, mode: 'insensitive' } },
       { assignedTo: { contains: term, mode: 'insensitive' } },
       { location: { contains: term, mode: 'insensitive' } },
+      { maintenance: { path: ['serialNumber'], string_contains: term, mode: 'insensitive' } },
+      { maintenance: { path: ['assetCode'], string_contains: term, mode: 'insensitive' } },
     ];
   }
 

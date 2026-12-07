@@ -1,32 +1,18 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
-import type {
-  Department,
-  DepartmentFieldDefinition,
-  ExtraValues,
-  TechnicalSheet,
-  TechnicalSheetStatus,
-} from '@/lib/types';
-import {
-  createTechnicalSheet,
-  fetchFieldDefinitions,
-  updateTechnicalSheet,
-} from '@/lib/api-client';
+import { FormEvent, useState } from 'react';
+import type { Department, Maintenance, TechnicalSheet, TechnicalSheetStatus } from '@/lib/types';
+import { createTechnicalSheet, fetchFieldDefinitions, updateTechnicalSheet } from '@/lib/api-client';
 import { ApiRequestError, toErrorMessage, toFieldErrors } from '@/lib/errors';
-import { pickDefinedExtraValues } from '@/lib/format';
 import { useResource } from '@/lib/hooks/use-resource';
-import {
-  DYNAMIC_FIELDS_LOADING_LABEL,
-  TECHNICAL_SHEET_STATUS_LABELS,
-  TECHNICAL_SHEET_STATUS_OPTIONS,
-} from '@/lib/constants';
+import { TECHNICAL_SHEET_STATUS_LABELS, TECHNICAL_SHEET_STATUS_OPTIONS } from '@/lib/constants';
+import { MAINTENANCE_STATUS_LABELS } from '@/lib/maintenance';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { ErrorState } from '@/components/ui/error-state';
 import { DynamicExtraFields } from './dynamic-extra-fields';
+import { MaintenanceFields } from './maintenance-fields';
 
 interface TechnicalSheetFormProps {
   departments: Department[];
@@ -35,273 +21,158 @@ interface TechnicalSheetFormProps {
   onCancel: () => void;
 }
 
-interface SheetFormState {
-  departmentId: string;
-  code: string;
-  title: string;
-  assignedTo: string;
-  location: string;
-  status: TechnicalSheetStatus;
-  notes: string;
-}
-
-function buildInitialState(
-  departments: Department[],
-  initialSheet?: TechnicalSheet,
-): SheetFormState {
-  const fallbackDepartmentId = departments.find((department) => department.isActive)?.id ?? '';
-
-  return {
-    departmentId: initialSheet?.departmentId ?? fallbackDepartmentId,
-    code: '',
-    title: initialSheet?.title ?? '',
-    assignedTo: initialSheet?.assignedTo ?? '',
-    location: initialSheet?.location ?? '',
-    status: initialSheet?.status ?? 'ACTIVE',
-    notes: initialSheet?.notes ?? '',
-  };
-}
-
-function buildDepartmentOptions(departments: Department[]): {
-  value: string;
-  label: string;
-}[] {
-  return departments.map((department) => ({
-    value: department.id,
-    label: department.isActive
-      ? `${department.code} - ${department.name}`
-      : `${department.code} - ${department.name} (inactivo)`,
-  }));
-}
-
-const statusOptions = TECHNICAL_SHEET_STATUS_OPTIONS.map((status) => ({
-  value: status,
-  label: TECHNICAL_SHEET_STATUS_LABELS[status],
-}));
-
-/**
- * Formulario reutilizable de fichas técnicas: construye dinámicamente
- * los campos extras del departamento seleccionado y gestiona errores
- * por campo devueltos por la API.
- */
-export function TechnicalSheetForm({
-  departments,
-  initialSheet,
-  onSaved,
-  onCancel,
-}: TechnicalSheetFormProps) {
-  const [formState, setFormState] = useState<SheetFormState>(() =>
-    buildInitialState(departments, initialSheet),
+export function TechnicalSheetForm({ departments, initialSheet, onSaved, onCancel }: TechnicalSheetFormProps) {
+  const [status, setStatus] = useState<TechnicalSheetStatus>(initialSheet?.status ?? 'ACTIVE');
+  const [structured, setStructured] = useState(!initialSheet || !!initialSheet.maintenance);
+  const [maintenance, setMaintenance] = useState<Maintenance>(
+    initialSheet?.maintenance ?? { equipmentType: 'DESKTOP', backupStatus: 'PENDING' },
   );
-  const [extraValues, setExtraValues] = useState<ExtraValues>(
-    () => initialSheet?.extraValues ?? {},
-  );
+  const [extraValues, setExtraValues] = useState(initialSheet?.extraValues ?? {});
+  const [extraFieldsChanged, setExtraFieldsChanged] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const isEditing = initialSheet !== undefined;
-  const selectedDepartmentId = formState.departmentId;
-
-  const fieldDefinitionsState = useResource<DepartmentFieldDefinition[]>(
-    () =>
-      selectedDepartmentId
-        ? fetchFieldDefinitions(selectedDepartmentId)
-        : Promise.resolve([]),
-    [selectedDepartmentId],
+  const previousDepartment = !structured ? initialSheet?.departmentId : undefined;
+  const definitions = useResource(
+    () => previousDepartment ? fetchFieldDefinitions(previousDepartment) : Promise.resolve([]),
+    [previousDepartment],
   );
-
-  // Al cambiar de departamento se reinician los valores extras para
-  // evitar claves ajenas al nuevo esquema de campos.
-  useEffect(() => {
-    setExtraValues(
-      initialSheet && initialSheet.departmentId === selectedDepartmentId
-        ? initialSheet.extraValues
-        : {},
-    );
-    setFieldErrors({});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedDepartmentId]);
-
-  function handleExtraValueChange(fieldKey: string, value: unknown): void {
-    setExtraValues((current) => ({ ...current, [fieldKey]: value }));
-    setFieldErrors((current) => {
-      if (!(fieldKey in current)) {
-        return current;
-      }
-      const { [fieldKey]: _removed, ...remainingErrors } = current;
-      return remainingErrors;
-    });
-  }
+  const labels = structured ? MAINTENANCE_STATUS_LABELS : TECHNICAL_SHEET_STATUS_LABELS;
+  const closing = status === 'ARCHIVED';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    setIsSubmitting(true);
+    const data = new FormData(event.currentTarget);
+    const text = (name: string) => String(data.get(name) ?? '').trim();
     setFormError(null);
     setFieldErrors({});
 
+    if (structured && closing && maintenance.backupStatus === 'PENDING') {
+      setFormError('Confirme el estado del respaldo antes de cerrar la ficha.');
+      return;
+    }
+
     const baseInput = {
-      title: formState.title.trim(),
-      assignedTo: formState.assignedTo.trim(),
-      location: formState.location.trim(),
-      status: formState.status,
-      notes: formState.notes.trim() || undefined,
-      extraValues: pickDefinedExtraValues(extraValues),
+      title: text('title'),
+      assignedTo: text('assignedTo'),
+      location: text('location'),
+      status,
+      notes: text('notes'),
+      maintenance: structured ? maintenance : undefined,
     };
 
+    setIsSubmitting(true);
     try {
-      const savedSheet = isEditing
-        ? await updateTechnicalSheet(initialSheet.id, baseInput)
-        : await createTechnicalSheet({
+      const saved = initialSheet
+        ? await updateTechnicalSheet(initialSheet.id, {
             ...baseInput,
-            departmentId: formState.departmentId,
-            code: formState.code.trim().toUpperCase() || undefined,
-          });
-      onSaved(savedSheet);
-    } catch (caught: unknown) {
-      if (caught instanceof ApiRequestError && caught.details.length > 0) {
-        setFieldErrors(toFieldErrors(caught.details));
-      }
+            revision: initialSheet.revision,
+            logNote: text('logNote') || undefined,
+            extraValues: !structured && extraFieldsChanged ? extraValues : undefined,
+          })
+        : await createTechnicalSheet({ ...baseInput, departmentId: text('departmentId') });
+      onSaved(saved);
+    } catch (caught) {
+      if (caught instanceof ApiRequestError) setFieldErrors(toFieldErrors(caught.details));
       setFormError(toErrorMessage(caught));
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  const departmentOptions = buildDepartmentOptions(departments);
-
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Select
-          label="Departamento"
-          required
-          placeholder="Seleccione un departamento"
-          options={departmentOptions}
-          value={formState.departmentId}
-          error={fieldErrors.departmentId}
-          disabled={isEditing}
-          hint={isEditing ? 'El departamento no se puede modificar.' : undefined}
-          onChange={(event) =>
-            setFormState((state) => ({ ...state, departmentId: event.target.value }))
-          }
-        />
-        {!isEditing && (
-          <Input
-            label="Código"
-            placeholder="Automático: CONT-0001"
-            maxLength={15}
-            value={formState.code}
-            error={fieldErrors.code}
-            hint="Déjelo vacío para generarlo automáticamente."
-            onChange={(event) =>
-              setFormState((state) => ({ ...state, code: event.target.value.toUpperCase() }))
-            }
+        {initialSheet ? (
+          <Input label="Departamento" value={initialSheet.department.name} readOnly />
+        ) : (
+          <Select
+            label="Departamento"
+            name="departmentId"
+            options={departments.map(({ id, name }) => ({ value: id, label: name }))}
+            placeholder="Seleccione un departamento"
+            defaultValue={departments.length === 1 ? departments[0]?.id : ''}
+            required
           />
         )}
-        <Input
-          label="Título"
-          placeholder="Ej: Servidor de facturación"
-          required
-          maxLength={120}
-          value={formState.title}
-          error={fieldErrors.title}
-          onChange={(event) => setFormState((state) => ({ ...state, title: event.target.value }))}
-        />
-        <Input
-          label="Responsable"
-          placeholder="Ej: Laura Gómez"
-          required
-          maxLength={80}
-          value={formState.assignedTo}
-          error={fieldErrors.assignedTo}
-          onChange={(event) =>
-            setFormState((state) => ({ ...state, assignedTo: event.target.value }))
-          }
-        />
-        <Input
-          label="Ubicación"
-          placeholder="Ej: Oficina 301 - Piso 3"
-          required
-          maxLength={120}
-          value={formState.location}
-          error={fieldErrors.location}
-          onChange={(event) =>
-            setFormState((state) => ({ ...state, location: event.target.value }))
-          }
-        />
-        <Select
-          label="Estado"
-          required
-          options={statusOptions}
-          value={formState.status}
-          error={fieldErrors.status}
-          onChange={(event) =>
-            setFormState((state) => ({
-              ...state,
-              status: event.target.value as TechnicalSheetStatus,
-            }))
-          }
-        />
+        <Input label="Equipo o modelo" name="title" required minLength={3} maxLength={120}
+          placeholder="Ej. OptiPlex 7090" defaultValue={initialSheet?.title} />
+        <Input label="Solicitante" name="assignedTo" required minLength={2} maxLength={80}
+          defaultValue={initialSheet?.assignedTo} />
+        <Input label="Ubicación" name="location" required minLength={2} maxLength={120}
+          defaultValue={initialSheet?.location} />
+        {initialSheet && (
+          <Select
+            label="Estado"
+            options={TECHNICAL_SHEET_STATUS_OPTIONS.map((value) => ({ value, label: labels[value] }))}
+            value={status}
+            onChange={(event) => setStatus(event.target.value as TechnicalSheetStatus)}
+          />
+        )}
       </div>
 
+      {initialSheet && !initialSheet.maintenance && (
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={structured} onChange={(event) => setStructured(event.target.checked)} />
+          Agregar datos de mantenimiento a esta ficha
+        </label>
+      )}
+
       <Textarea
-        label="Notas"
+        label={structured ? 'Problema reportado por el solicitante' : 'Notas'}
+        name="notes"
+        required={structured}
         rows={3}
         maxLength={2000}
-        placeholder="Información adicional de la ficha..."
-        value={formState.notes}
-        error={fieldErrors.notes}
-        onChange={(event) => setFormState((state) => ({ ...state, notes: event.target.value }))}
+        defaultValue={initialSheet?.notes ?? ''}
       />
 
-      <fieldset className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-        <legend className="px-2 text-sm font-semibold text-slate-700">
-          Campos extras del departamento
-        </legend>
+      {structured && (
+        <MaintenanceFields
+          value={maintenance}
+          showWork={!!initialSheet}
+          closing={closing}
+          onChange={setMaintenance}
+        />
+      )}
 
-        {!formState.departmentId && (
-          <p className="text-sm text-slate-500">
-            Seleccione un departamento para ver sus campos extras.
-          </p>
-        )}
+      {previousDepartment && (
+        <details className="rounded-xl border border-slate-200 p-4">
+          <summary className="cursor-pointer text-sm font-medium">Campos del departamento</summary>
+          <div className="mt-4">
+            {definitions.isLoading && <p className="text-sm text-slate-600">Cargando campos…</p>}
+            {definitions.error && <p role="alert" className="text-sm text-red-700">{definitions.error}</p>}
+            {definitions.data && (
+              <DynamicExtraFields
+                definitions={definitions.data.map((definition) => ({ ...definition, isRequired: false }))}
+                values={extraValues}
+                errors={fieldErrors}
+                disabled={isSubmitting}
+                onValueChange={(key, value) => {
+                  setExtraValues((current) => ({ ...current, [key]: value ?? null }));
+                  setExtraFieldsChanged(true);
+                }}
+              />
+            )}
+          </div>
+        </details>
+      )}
 
-        {formState.departmentId && fieldDefinitionsState.isLoading && (
-          <p className="text-sm text-slate-500">{DYNAMIC_FIELDS_LOADING_LABEL}</p>
-        )}
-
-        {formState.departmentId && fieldDefinitionsState.error && (
-          <ErrorState
-            message={fieldDefinitionsState.error}
-            onRetry={fieldDefinitionsState.reload}
-          />
-        )}
-
-        {formState.departmentId &&
-          !fieldDefinitionsState.isLoading &&
-          !fieldDefinitionsState.error && (
-            <DynamicExtraFields
-              definitions={fieldDefinitionsState.data ?? []}
-              values={extraValues}
-              errors={fieldErrors}
-              disabled={isSubmitting}
-              onValueChange={handleExtraValueChange}
-            />
-          )}
-      </fieldset>
+      {initialSheet && (
+        <Textarea label="Nota de bitácora" name="logNote" rows={2} maxLength={2000}
+          placeholder="Registra una prueba, un avance o una observación." />
+      )}
 
       {formError && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700">
           {formError}
         </p>
       )}
-
-      <div className="flex items-center justify-end gap-2">
-        <Button variant="secondary" onClick={onCancel} disabled={isSubmitting}>
-          Cancelar
-        </Button>
-        <Button type="submit" isLoading={isSubmitting}>
-          {isEditing ? 'Guardar cambios' : 'Crear ficha técnica'}
+      <div className="grid gap-2 sm:flex sm:items-center sm:justify-end">
+        <Button variant="secondary" className="order-last min-h-11 sm:order-none" onClick={onCancel} disabled={isSubmitting}>Cancelar</Button>
+        <Button type="submit" className="min-h-11" isLoading={isSubmitting}>
+          {!initialSheet ? 'Registrar recepción' : closing && initialSheet.status !== 'ARCHIVED' ? 'Cerrar ficha' : 'Guardar cambios'}
         </Button>
       </div>
     </form>
