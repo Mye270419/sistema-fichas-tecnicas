@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="es-BO">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Manual de usuario · Sistema de Fichas Técnicas LAFAR</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.52 Arial, sans-serif; color: #243247; background: #f1f5f9; }
+    * { box-sizing: border-box; }
+    main { max-width: 850px; margin: 2rem auto; padding: 2.2rem; background: white; }
+    header { border-bottom: 3px solid #21638a; padding-bottom: 1rem; margin-bottom: 1rem; }
+    header p { margin: .3rem 0; }
+    h1, h2, h3 { color: #123a55; line-height: 1.2; }
+    h1 { margin: .35rem 0; font-size: 2.15rem; }
+    h2 { margin: 1.5rem 0 .5rem; font-size: 1.45rem; }
+    h3 { margin: 1rem 0 .35rem; font-size: 1.05rem; }
+    p { margin: .45rem 0 .75rem; }
+    li { margin-bottom: .3rem; }
+    ul, ol { padding-left: 1.5rem; }
+    a { color: #12567e; }
+    nav { margin: 1rem 0; background: #edf5fa; padding: .65rem 1rem; border-radius: .35rem; }
+    nav ol { margin: .3rem 0; }
+    table { width: 100%; border-collapse: collapse; margin: .7rem 0; }
+    th, td { border: 1px solid #c9d7e2; padding: .5rem; text-align: left; vertical-align: top; }
+    thead { background: #eaf3f9; }
+    tbody th { width: 29%; }
+    aside { padding: .65rem .85rem; background: #edf5fa; border-left: 3px solid #21638a; }
+    aside p { margin: 0; }
+    figure { margin: .9rem 0 1.2rem; }
+    figure img { display: block; width: auto; max-width: 100%; height: auto; margin: 0 auto; border: 1px solid #c9d7e2; border-radius: .35rem; }
+    figcaption { margin-top: .4rem; color: #3c5168; font-size: .88rem; }
+    .marks { color: #a50018; font-weight: bold; }
+    .access img { max-width: min(100%, 20rem); }
+    .small-image img { max-width: min(100%, 30rem); }
+    .compact { margin-top: .55rem; }
+    @media (max-width: 600px) { main { margin: 0; padding: 1rem; } }
+    @page { size: letter; margin: 18mm 17mm; }
+    @media print {
+      :root { font-size: 10.5pt; line-height: 1.39; background: white; }
+      main { padding: 0; margin: 0; }
+      header { padding-bottom: .7rem; margin-bottom: .6rem; }
+      nav { margin: .6rem 0; padding: .45rem .8rem; }
+      .print-page { break-before: page; }
+      h2, h3 { break-after: avoid; margin-top: .9rem; }
+      p { margin: .4rem 0 .6rem; }
+      th, td { padding: .4rem; }
+      tr, aside, figure { break-inside: avoid; }
+      figure { margin: .6rem 0 .85rem; }
+      figure img { max-height: 105mm; object-fit: contain; }
+      .compact img { max-height: 71mm; }
+      .access img { max-height: 50mm; }
+      #fichas figure:last-child img { max-height: 85mm; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p><strong>LAFAR</strong> · Soporte técnico</p>
+    <h1>Manual de usuario</h1>
+    <p>Sistema de Fichas Técnicas y Cronograma de Mantenimiento</p>
+    <p>Edición 1.1 · Guía ilustrada · Diciembre de 2026</p>
+  </header>
+  <nav aria-label="Contenido">
+    <strong>Contenido</strong>
+    <ol>
+      <li><a href="#acceso">Acceso y perfiles</a></li>
+      <li><a href="#fichas">Buscar fichas y registrar una recepción</a></li>
+      <li><a href="#cierre">Registrar avances y cerrar una ficha</a></li>
+      <li><a href="#seguimiento">Bitácora, cronograma y exportaciones</a></li>
+      <li><a href="#supervision">Consultar el resumen de supervisión</a></li>
+    </ol>
+    <p>Sigue los números de los círculos rojos en las capturas. Los registros que se muestran son de ejemplo.</p>
+  </nav>
+
+  <section id="acceso">
+    <h2>1. Acceso y perfiles</h2>
+    <ol>
+      <li>Abre el enlace del sistema que te proporcionó el responsable de soporte.</li>
+      <li>Completa <strong>Usuario</strong> y <strong>Contraseña</strong>. Selecciona <strong>Iniciar sesión</strong>.</li>
+      <li>Cuando termines, selecciona <strong>Cerrar sesión</strong>. Si la sesión vence, inicia sesión de nuevo.</li>
+    </ol>
+    <figure class="access">
+      <img src="manual-lafar/01-acceso.png" alt="Acceso con marcas rojas en Usuario, Contraseña e Iniciar sesión.">
+      <figcaption><span class="marks">1</span> Escribe tu usuario. <span class="marks">2</span> Introduce tu contraseña. <span class="marks">3</span> Selecciona <strong>Iniciar sesión</strong>.</figcaption>
+    </figure>
+    <table>
+      <thead><tr><th scope="col">Perfil</th><th scope="col">Funciones disponibles</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Soporte</th><td>Registra y actualiza fichas, consulta la bitácora, administra departamentos, vincula actividades y descarga informes.</td></tr>
+        <tr><th scope="row">Supervisión</th><td>Consulta conteos, avance y tiempos agregados por departamento. Su acceso es de solo lectura y se limita al resumen.</td></tr>
+      </tbody>
+    </table>
+    <aside><p>Solicita tu cuenta por el canal interno de soporte. Guarda las credenciales fuera de las fichas, las notas y los archivos exportados.</p></aside>
+  </section>
+
+  <section id="fichas" class="print-page">
+    <h2>2. Buscar fichas y registrar una recepción</h2>
+    <h3>Localizar una ficha o iniciar un registro</h3>
+    <p>Abre <strong>Fichas técnicas</strong> en el menú. Para buscar puedes combinar el texto, el departamento y el estado. Usa términos como el modelo, el número de serie o el código de la ficha.</p>
+    <figure>
+      <img src="manual-lafar/02-listado.png" alt="Listado de fichas con marcas en Nueva ficha técnica, Buscar, Departamento y Estado.">
+      <figcaption><span class="marks">1</span> Inicia una ficha. <span class="marks">2</span> Escribe un dato de búsqueda. <span class="marks">3</span> Elige un departamento. <span class="marks">4</span> Selecciona el estado.</figcaption>
+    </figure>
+    <h3>Identificar el equipo y el problema</h3>
+    <ol>
+      <li>En <strong>Fichas técnicas</strong>, selecciona <strong>Nueva ficha técnica</strong>. Elige el departamento e indica equipo o modelo, solicitante y ubicación.</li>
+      <li>Si el mantenimiento pertenece al plan, elige la <strong>Actividad del cronograma</strong> correspondiente. También puedes iniciar una ficha desde la actividad en <strong>Cronograma</strong>.</li>
+      <li>En <strong>Problema reportado por el solicitante</strong>, indica el síntoma y cuándo aparece. Por ejemplo, «Se apaga a los pocos minutos de iniciar».</li>
+    </ol>
+    <figure>
+      <img src="manual-lafar/03-recepcion.png" alt="Formulario de recepción con seis marcas en departamento, equipo o modelo, solicitante, ubicación, cronograma y problema.">
+      <figcaption><span class="marks">1–4</span> Completa la identificación. <span class="marks">5</span> Vincula la actividad o deja <strong>Fuera de cronograma</strong>. <span class="marks">6</span> Describe el problema.</figcaption>
+    </figure>
+  </section>
+
+  <section class="print-page">
+    <h2>2.1 Equipo, accesorios y respaldo</h2>
+    <p>Registra la marca, los identificadores disponibles y lo que acompaña al equipo. Añade procesador, pantalla y teclado cuando corresponda.</p>
+    <figure class="compact">
+      <img src="manual-lafar/04-equipo.png" alt="Equipo y accesorios con marcas en Tipo de equipo, Código de inventario y Periféricos y accesorios recibidos.">
+      <figcaption><span class="marks">1</span> Selecciona el tipo. <span class="marks">2</span> Registra el código de inventario si está disponible. <span class="marks">3</span> Describe los accesorios recibidos.</figcaption>
+    </figure>
+    <ol>
+      <li>Indica el estado del respaldo e identifica los archivos que el solicitante pide conservar. Si el respaldo se realizó, anota su nombre y tamaño con unidad, por ejemplo, 2,5 GB.</li>
+      <li>Selecciona <strong>Registrar recepción</strong>. El sistema asigna un código y registra la fecha y la hora. Usa ese código para localizar la ficha después.</li>
+    </ol>
+    <figure>
+      <img src="manual-lafar/05-respaldo.png" alt="Respaldo de datos con marcas en Estado, Nombre, Tamaño y Registrar recepción.">
+      <figcaption><span class="marks">1</span> Confirma el estado. <span class="marks">2–3</span> Completa nombre y tamaño si seleccionaste <strong>Realizado</strong>. <span class="marks">4</span> Registra la recepción.</figcaption>
+    </figure>
+  </section>
+
+  <section id="cierre" class="print-page">
+    <h2>3. Registrar avances y cerrar una ficha</h2>
+    <p>Abre el detalle desde el listado y selecciona <strong>Registrar avance o cierre</strong>. Si la ficha ya está cerrada, el botón se llama <strong>Editar ficha</strong>.</p>
+    <figure>
+      <img src="manual-lafar/06-detalle.png" alt="Detalle de ficha con marcas en Registrar avance o cierre y los botones de exportación.">
+      <figcaption><span class="marks">1</span> Abre la edición. <span class="marks">2–3</span> Exporta solo esta ficha en PDF o Excel.</figcaption>
+    </figure>
+    <ol>
+      <li>Usa <strong>En mantenimiento</strong> y <strong>Guardar cambios</strong> mientras el trabajo esté en curso. Selecciona <strong>Cerrada</strong> cuando corresponda finalizarlo.</li>
+      <li>Describe el trabajo realizado y el resultado. Anota los programas instalados y marca si el equipo se restableció.</li>
+      <li>Confirma el estado del respaldo. Si el respaldo sigue por confirmar, actualízalo antes de pulsar <strong>Cerrar ficha</strong>.</li>
+    </ol>
+    <figure class="small-image">
+      <img src="manual-lafar/07-estado.png" alt="Selector Estado con Cerrada seleccionada y una marca roja.">
+      <figcaption><span class="marks">1</span> Elige <strong>Cerrada</strong> cuando el trabajo esté finalizado.</figcaption>
+    </figure>
+    <figure>
+      <img src="manual-lafar/08-cierre.png" alt="Formulario con marcas en diagnóstico y resultado, equipo restablecido, nota de bitácora y botón Cerrar ficha.">
+      <figcaption><span class="marks">1</span> Documenta el diagnóstico y su comprobación. <span class="marks">2</span> Marca si se restableció el equipo. <span class="marks">3</span> Agrega una nota si hace falta. <span class="marks">4</span> Cierra la ficha.</figcaption>
+    </figure>
+  </section>
+
+  <section id="seguimiento" class="print-page">
+    <h2>4. Consultar la bitácora y exportar</h2>
+    <p>En el detalle, baja hasta <strong>Bitácora</strong> y comprueba el movimiento, su fecha y la cuenta que lo registró. Si la ficha se creó por error, <strong>Eliminar</strong> la retira del listado y conserva su bitácora en el sistema.</p>
+    <figure>
+      <img src="manual-lafar/09-bitacora.png" alt="Bitácora con marcas en su encabezado y el movimiento Ficha cerrada.">
+      <figcaption><span class="marks">1</span> Ubica la bitácora. <span class="marks">2</span> Comprueba el cierre y lee su nota.</figcaption>
+    </figure>
+    <h3>Descargar el informe apropiado</h3>
+    <figure class="compact">
+      <img src="manual-lafar/14-excel-fichas.png" alt="Resultados del listado con marcas en Exportar PDF, Exportar Excel y la acción de eliminar una ficha.">
+      <figcaption><span class="marks">1–2</span> Descarga el listado filtrado. <span class="marks">3</span> Elimina la ficha seleccionada si se registró por error.</figcaption>
+    </figure>
+    <table>
+      <thead><tr><th scope="col">Pantalla</th><th scope="col">Contenido de la descarga</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Listado de fichas</th><td><strong>Exportar PDF</strong> y <strong>Exportar Excel</strong> incluyen las fichas que coinciden con los filtros, aunque estén en otras páginas del listado.</td></tr>
+        <tr><th scope="row">Detalle de ficha</th><td>Exporta la ficha seleccionada, con sus datos y su bitácora.</td></tr>
+        <tr><th scope="row">Cronograma</th><td><strong>Descargar Excel LAFAR</strong> reúne el plan, las fichas y la bitácora. <strong>Exportar PDF</strong> genera el Gantt en carta horizontal y el anexo de fichas vinculadas al plan.</td></tr>
+      </tbody>
+    </table>
+    <p>Las fechas de registro y de bitácora se muestran en hora de Bolivia. En el móvil, desliza horizontalmente las tablas anchas para consultar todas las columnas.</p>
+  </section>
+
+  <section class="print-page">
+    <h2>4.1 Cronograma y departamentos</h2>
+    <p>Abre <strong>Cronograma</strong> para consultar las fechas planificadas y el avance. Usa la plantilla Excel de LAFAR si necesitas importar una nueva versión del plan.</p>
+    <figure class="compact">
+      <img src="manual-lafar/10-cronograma.png" alt="Cronograma con marcas en Descargar Excel LAFAR, Exportar PDF e Importar una nueva versión del Gantt.">
+      <figcaption><span class="marks">1</span> Descarga el Excel LAFAR. <span class="marks">2</span> Exporta el PDF del plan. <span class="marks">3</span> Abre el formulario para importar una nueva versión.</figcaption>
+    </figure>
+    <figure class="small-image">
+      <img src="manual-lafar/11-actividad.png" alt="Actividad con marcas en Ver fichas y Registrar ficha.">
+      <figcaption><span class="marks">1</span> Consulta las fichas vinculadas. <span class="marks">2</span> Registra una ficha con esa actividad seleccionada.</figcaption>
+    </figure>
+    <h3>Administrar las áreas de trabajo</h3>
+    <p>En <strong>Departamentos</strong> puedes crear o editar áreas y administrar sus campos adicionales.</p>
+    <figure class="compact">
+      <img src="manual-lafar/12-departamentos.png" alt="Departamentos con marcas en Nuevo departamento y Buscar.">
+      <figcaption><span class="marks">1</span> Abre el formulario de nuevo departamento. <span class="marks">2</span> Busca un área existente por código, nombre o descripción.</figcaption>
+    </figure>
+  </section>
+
+  <section id="supervision" class="print-page">
+    <h2>5. Consultar el resumen de supervisión</h2>
+    <ol>
+      <li>Inicia sesión con la cuenta de supervisión. Se abrirá <strong>Resumen de supervisión</strong>.</li>
+      <li>Elige desde <strong>Fecha de registro</strong> los últimos 7, 30 o 90 días, o <strong>Todo el historial</strong>. El periodo se aplica a la fecha de alta de la ficha.</li>
+      <li>Consulta las tarjetas y la tabla por departamento. Selecciona <strong>Actualizar</strong> para recargar los totales.</li>
+    </ol>
+    <figure>
+      <img src="manual-lafar/13-supervision.png" alt="Resumen con marcas en Fecha de registro, Actualizar, Tiempo promedio de cierre y Fichas por departamento.">
+      <figcaption><span class="marks">1</span> Elige el periodo. <span class="marks">2</span> Actualiza. <span class="marks">3</span> Consulta el tiempo promedio. <span class="marks">4</span> Revisa el desglose por área.</figcaption>
+    </figure>
+    <table>
+      <thead><tr><th scope="col">Indicador</th><th scope="col">Cómo interpretarlo</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Fichas registradas</th><td>Total de fichas del periodo, excluidas las eliminadas.</td></tr>
+        <tr><th scope="row">Pendientes de cierre</th><td>Fichas activas o en revisión entre las registradas en el periodo.</td></tr>
+        <tr><th scope="row">Cerradas o archivadas</th><td>Fichas que tienen ese estado al momento de consultar el resumen.</td></tr>
+        <tr><th scope="row">Tiempo promedio de cierre</th><td>Tiempo calendario entre el registro y el cierre documentado. Puede incluir esperas y días no laborables. La cifra entre paréntesis en cada departamento indica cuántos cierres se midieron.</td></tr>
+        <tr><th scope="row">Vinculación al cronograma</th><td>Cuántas fichas del periodo están asociadas a una actividad planificada.</td></tr>
+      </tbody>
+    </table>
+    <h3>Si no encuentras lo que buscas</h3>
+    <ul>
+      <li><strong>Resumen vacío:</strong> elige <strong>Todo el historial</strong> y actualiza.</li>
+      <li><strong>Sin datos de tiempo:</strong> las fichas del periodo todavía no tienen un cierre documentado que se pueda medir.</li>
+      <li><strong>Acceso o descarga con error:</strong> vuelve a iniciar sesión si es necesario. Si el problema continúa, indica a soporte qué pantalla abriste y qué mensaje apareció.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>

@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Header, HttpCode, Post, Req } from '@nestjs/common';
 import { IsString, MaxLength, MinLength } from 'class-validator';
-import { AuthenticatedRequest, Public } from './auth.guard';
+import { AllowSupervisor, AuthenticatedRequest, Public } from './auth.guard';
 import { AuthService } from './auth.service';
 
 class LoginDto {
@@ -27,13 +27,15 @@ export class AuthController {
     return this.auth.login(dto.username.trim(), dto.password);
   }
 
+  @AllowSupervisor()
   @Get('session')
   @Header('Cache-Control', 'no-store')
   session(@Req() request: AuthenticatedRequest) {
-    const { username, expiresAt } = request.session;
-    return { username, expiresAt };
+    const { username, expiresAt, role } = request.session;
+    return { username, expiresAt, role };
   }
 
+  @AllowSupervisor()
   @Delete('session')
   @HttpCode(204)
   logout(@Req() request: AuthenticatedRequest) {

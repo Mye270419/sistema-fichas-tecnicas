@@ -15,7 +15,7 @@ export type TechnicalSheetStatus = 'ACTIVE' | 'IN_REVIEW' | 'ARCHIVED';
 
 export type ExtraValues = Record<string, unknown>;
 
-export type EquipmentType = 'DESKTOP' | 'LAPTOP' | 'PRINTER' | 'PERIPHERAL' | 'OTHER';
+export type EquipmentType = 'DESKTOP' | 'LAPTOP' | 'MAC' | 'PRINTER' | 'PERIPHERAL' | 'OTHER';
 export type BackupStatus = 'PENDING' | 'DONE' | 'NOT_DONE' | 'NOT_APPLICABLE';
 
 export interface Maintenance {
@@ -49,6 +49,27 @@ export interface SheetHistoryEvent {
 export interface Session {
   username: string;
   expiresAt: string;
+  role: 'OPERATOR' | 'SUPERVISOR';
+}
+
+export type SupervisionPeriod = '7' | '30' | '90' | 'all';
+
+export interface SupervisionMetrics {
+  departmentCode: string | null;
+  departmentName: string | null;
+  received: number;
+  inProgress: number;
+  archived: number;
+  withSchedule: number;
+  measuredClosures: number;
+  averageClosureSeconds: number | null;
+  lastActivityAt: string | null;
+}
+
+export interface SupervisionSummary {
+  since: string | null;
+  totals: SupervisionMetrics;
+  departments: SupervisionMetrics[];
 }
 
 export interface ScheduleActivity {
@@ -68,12 +89,14 @@ export interface MaintenanceSchedule {
   importedAt: string;
   importedBy: string;
   activities: (ScheduleActivity & { total: number; closed: number })[];
+  computerProgress: { date: string; registered: number; completed: number }[];
   printLayout: GanttPrintLayout;
 }
 
 export interface GanttPrintLayout {
   period: string;
   days: number;
+  computerPlan: { startsOn: string | null; dailyTarget: number; scheduledDays: number; totalTarget: number };
   columns: { month: string; label: string; width: number }[];
   rows: { code: string; site: string; title: string; modality: string; phase: number; blocks: number[] }[];
 }

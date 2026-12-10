@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { SupervisionRepository } from './supervision.repository';
 import {
   DepartmentMetricResponse,
   SheetStatusCount,
@@ -9,7 +10,16 @@ import {
 
 @Injectable()
 export class MetricsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly supervision: SupervisionRepository,
+  ) {}
+
+  async getSupervision(period: '7' | '30' | '90' | 'all') {
+    const since = period === 'all' ? null : new Date(Date.now() - Number(period) * 86_400_000);
+    const [totals, ...departments] = await this.supervision.summarize(since);
+    return { since, totals, departments };
+  }
 
   /**
    * Métricas básicas por área: total de fichas y desglose por estado.

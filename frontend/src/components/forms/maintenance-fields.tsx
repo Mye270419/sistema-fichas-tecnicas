@@ -36,7 +36,7 @@ interface MaintenanceFieldsProps {
 }
 
 export function MaintenanceFields({ value, showWork, closing, onChange }: MaintenanceFieldsProps) {
-  const isComputer = value.equipmentType === 'DESKTOP' || value.equipmentType === 'LAPTOP';
+  const isComputer = ['DESKTOP', 'LAPTOP', 'MAC'].includes(value.equipmentType);
   const equipmentFields = [
     ...IDENTITY_FIELDS,
     ...COMPUTER_FIELDS.filter((field) => isComputer || Boolean(value[field.key])),

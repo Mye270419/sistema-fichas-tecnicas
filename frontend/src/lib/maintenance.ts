@@ -3,6 +3,7 @@ import type { BackupStatus, EquipmentType, Maintenance, TechnicalSheetStatus } f
 export const EQUIPMENT_LABELS: Record<EquipmentType, string> = {
   DESKTOP: 'PC de escritorio',
   LAPTOP: 'Laptop',
+  MAC: 'Mac (MacBook o escritorio)',
   PRINTER: 'Impresora',
   PERIPHERAL: 'Periférico',
   OTHER: 'Otro equipo',

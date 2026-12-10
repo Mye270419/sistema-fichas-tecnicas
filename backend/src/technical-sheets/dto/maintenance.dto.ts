@@ -2,7 +2,7 @@ import { applyDecorators } from '@nestjs/common';
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 
-const equipmentTypes = ['DESKTOP', 'LAPTOP', 'PRINTER', 'PERIPHERAL', 'OTHER'] as const;
+const equipmentTypes = ['DESKTOP', 'LAPTOP', 'MAC', 'PRINTER', 'PERIPHERAL', 'OTHER'] as const;
 const backupStatuses = ['PENDING', 'DONE', 'NOT_DONE', 'NOT_APPLICABLE'] as const;
 
 function OptionalText(maxLength: number) {

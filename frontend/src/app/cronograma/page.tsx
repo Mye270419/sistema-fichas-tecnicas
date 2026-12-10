@@ -15,6 +15,48 @@ import { ErrorState } from '@/components/ui/error-state';
 import { LoadingState } from '@/components/ui/loading-state';
 import { ScheduleGanttTable } from '@/components/sheets/schedule-gantt-table';
 
+function ComputerProgress({ schedule }: { schedule: MaintenanceSchedule }) {
+  const plan = schedule.printLayout.computerPlan;
+  return (
+    <Card title="Meta diaria de mantenimiento"
+      description={`${plan.dailyTarget} computadoras por jornada · laptops, PC y Mac`}>
+      <p className="text-sm text-slate-700">
+        {plan.startsOn && <>Inicio el <strong>{formatDate(plan.startsOn)}</strong> · </>}
+        <strong>{plan.scheduledDays} jornadas</strong> · meta total de <strong>{plan.totalTarget} computadoras</strong>
+      </p>
+      <p className="mt-2 text-sm text-slate-600">
+        El avance cuenta las fichas vinculadas al cronograma por fecha de registro y de cierre, en hora de Bolivia.
+      </p>
+      {schedule.computerProgress.length === 0 ? (
+        <p className="mt-3 text-sm text-slate-600">Todavía no hay fichas de computadoras vinculadas a este cronograma.</p>
+      ) : (
+        <div className="mt-3 overflow-x-auto" role="region" aria-label="Avance diario de computadoras" tabIndex={0}>
+          <table className="w-full min-w-[27rem] text-left text-sm text-slate-700">
+            <thead className="border-b border-slate-200">
+              <tr>{['Fecha (Bolivia)', 'Meta', 'Registradas', 'Cerradas'].map(label => (
+                <th key={label} scope="col" className="px-2 py-2">{label}</th>
+              ))}</tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {schedule.computerProgress.map(({ date, registered, completed }) => {
+                const planned = schedule.activities.some(({ plannedStart, plannedEnd }) => plannedStart <= date && date <= plannedEnd);
+                return (
+                  <tr key={date}>
+                    <th scope="row" className="px-2 py-2 font-medium">{formatDate(date)}</th>
+                    <td className="px-2 py-2">{planned ? plan.dailyTarget : 'Fuera de fecha'}</td>
+                    <td className="px-2 py-2">{registered}</td>
+                    <td className="px-2 py-2">{completed}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function Activities({ activities }: Pick<MaintenanceSchedule, 'activities'>) {
   return (
     <ul className="grid gap-3 lg:grid-cols-2">
@@ -138,6 +180,7 @@ export default function SchedulePage() {
       )}
       {!schedule.isLoading && schedule.data && (
         <>
+          <ComputerProgress schedule={schedule.data} />
           <ScheduleGanttTable layout={schedule.data.printLayout} />
           <Activities activities={schedule.data.activities} />
         </>

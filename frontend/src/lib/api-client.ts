@@ -14,6 +14,8 @@ import type {
   UpdateTechnicalSheetInput,
   ApiErrorBody,
   Session,
+  SupervisionPeriod,
+  SupervisionSummary,
   SheetExportRow,
   MaintenanceSchedule,
   SchedulePrintReport,
@@ -266,6 +268,10 @@ export async function deleteTechnicalSheet(id: string): Promise<void> {
 }
 
 // --- Metrics ---
+
+export function fetchSupervision(period: SupervisionPeriod) {
+  return request<SupervisionSummary>('/api/metrics/supervision?period=' + period);
+}
 
 export async function fetchDepartmentMetrics(departmentId?: string): Promise<DepartmentMetric[]> {
   const queryString = buildQueryString({ departmentId });

@@ -1,4 +1,5 @@
 const DAY_MS = 86_400_000;
+const DAILY_COMPUTER_TARGET = 8;
 const MONTH_CAPTION = new Intl.DateTimeFormat('es-BO', {
   month: 'long', year: 'numeric', timeZone: 'UTC',
 });
@@ -30,8 +31,26 @@ interface GanttPrintRow {
 export interface GanttPrintLayout {
   period: string;
   days: number;
+  computerPlan: { startsOn: string | null; dailyTarget: number; scheduledDays: number; totalTarget: number };
   columns: GanttPrintColumn[];
   rows: GanttPrintRow[];
+}
+
+function buildComputerPlan(chronological: GanttPrintActivity[]): GanttPrintLayout['computerPlan'] {
+  let previousEnd = -Infinity;
+  let scheduledDays = 0;
+  for (const { plannedStart, plannedEnd } of chronological) {
+    const start = Math.max(plannedStart.getTime(), previousEnd + DAY_MS);
+    const end = plannedEnd.getTime();
+    scheduledDays += Math.max(0, (end - start) / DAY_MS + 1);
+    previousEnd = Math.max(previousEnd, end);
+  }
+  return {
+    startsOn: chronological[0]?.plannedStart.toISOString().slice(0, 10) ?? null,
+    dailyTarget: DAILY_COMPUTER_TARGET,
+    scheduledDays,
+    totalTarget: scheduledDays * DAILY_COMPUTER_TARGET,
+  };
 }
 
 function monthCaption(date: Date): string {
@@ -106,6 +125,7 @@ export function buildGanttPrintLayout(
   return {
     period: startMonth === endMonth ? startMonth : `${startMonth} a ${endMonth}`,
     days: rows.reduce((total, row) => total + row.blocks.reduce((sum, days) => sum + days, 0), 0),
+    computerPlan: buildComputerPlan(slots),
     columns,
     rows,
   };

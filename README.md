@@ -3,6 +3,20 @@
 Registro de recepción, mantenimiento y cierre de equipos por departamento,
 con acceso para soporte y bitácora por ficha.
 
+El [manual de usuario](frontend/public/manual-usuario.html) está disponible
+desde la pantalla de inicio de sesión.
+
+## Cuenta de supervisión
+
+Configura `AUTH_SUPERVISOR_USERNAME` y `AUTH_SUPERVISOR_PASSWORD` en las variables
+privadas del backend. Para local, usa el archivo de entorno que carga el backend.
+En el despliegue, configura ambas variables en Render. El usuario debe ser
+distinto al de soporte y la contraseña debe ser propia y de al menos 12 caracteres.
+
+La cuenta consulta el resumen por fecha de registro, departamento, estado y
+tiempo transcurrido hasta el cierre documentado. El backend limita su acceso a
+las métricas agregadas y a los controles de su propia sesión.
+
 ## Stack tecnológico
 
 | Capa | Tecnología |

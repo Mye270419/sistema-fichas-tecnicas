@@ -22,7 +22,7 @@ const LOG_FIELDS = [
 ] as const;
 
 const EQUIPMENT: Record<string, string> = {
-  DESKTOP: 'PC de escritorio', LAPTOP: 'Laptop', PRINTER: 'Impresora', PERIPHERAL: 'Periférico', OTHER: 'Otro equipo',
+  DESKTOP: 'PC de escritorio', LAPTOP: 'Laptop', MAC: 'Mac', PRINTER: 'Impresora', PERIPHERAL: 'Periférico', OTHER: 'Otro equipo',
 };
 const BACKUPS: Record<string, string> = {
   PENDING: 'Por confirmar', DONE: 'Realizado', NOT_DONE: 'No realizado', NOT_APPLICABLE: 'No aplica',

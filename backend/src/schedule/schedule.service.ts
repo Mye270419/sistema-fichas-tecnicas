@@ -20,13 +20,17 @@ export class ScheduleService {
     const current = await this.repository.current(scheduleId);
     if (!current) return null;
     const { activities, sourceHash, ...schedule } = current;
-    const [registered, completed] = await this.repository.countSheets(current.id);
+    const [[registered, completed], computerProgress] = await Promise.all([
+      this.repository.countSheets(current.id),
+      this.repository.computerProgress(current.id),
+    ]);
     const toCountMap = (groups: typeof registered) =>
       new Map(groups.map(({ scheduleActivityId, _count }) => [scheduleActivityId, _count._all]));
     const totals = toCountMap(registered);
     const closures = toCountMap(completed);
     return {
       ...schedule,
+      computerProgress,
       printLayout: buildGanttPrintLayout(activities, sourceHash, this.config.get<string>('LAFAR_GANTT_PRINT_LABELS')),
       activities: activities.map((activity) => ({
         ...toScheduleActivity(activity),

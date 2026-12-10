@@ -378,7 +378,8 @@ function writeLetterWorksheet(layout: GanttPrintLayout, styles: Document) {
   const band = (text: string, style: string) =>
     Array.from({ length: 4 + layout.columns.length }, (_, index) => ({ text: index === 0 ? text : '', style }));
   addRow(1, 32, band('Cronograma de mantenimiento', format(dark, 'FFFFFF', 20, true, false, false)));
-  addRow(2, 20, band(`LAFAR   |   ${layout.period}   |   Impresión en carta`, format(light, '354B62', 10, false, false, false)));
+  addRow(2, 20, band(`LAFAR   |   ${layout.period}   |   ${layout.computerPlan.dailyTarget} computadoras por jornada (laptops, PC y Mac)`,
+    format(light, '354B62', 10, false, false, false)));
   addRow(3, 6, []);
 
   const headers = ['ID', 'Sede', 'Actividad resumida', 'Modalidad'];

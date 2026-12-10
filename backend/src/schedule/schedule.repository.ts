@@ -33,6 +33,37 @@ export class ScheduleRepository {
     ]);
   }
 
+  computerProgress(scheduleId: string) {
+    return this.prisma.$queryRaw<{ date: string; registered: number; completed: number }[]>`
+      WITH linked_computers AS (
+        SELECT s.id, s.status, s."createdAt"
+        FROM technical_sheets s
+        JOIN maintenance_schedule_activities a ON a.id = s."scheduleActivityId"
+        WHERE a."scheduleId" = ${scheduleId} AND s."deletedAt" IS NULL
+          AND s.maintenance->>'equipmentType' IN ('DESKTOP', 'LAPTOP', 'MAC')
+      ), milestones AS (
+        SELECT "createdAt" AS instant, 1 AS registered, 0 AS completed FROM linked_computers
+        UNION ALL
+        SELECT closure."createdAt", 0, 1
+        FROM linked_computers s
+        JOIN LATERAL (
+          SELECT e."createdAt"
+          FROM technical_sheet_events e
+          WHERE e."sheetId" = s.id AND e."createdAt" >= s."createdAt"
+            AND (e.action = 'CLOSED' OR (e.action = 'CREATED' AND e.changes->'status'->>'after' = 'ARCHIVED'))
+          ORDER BY e.revision DESC
+          LIMIT 1
+        ) closure ON s.status = 'ARCHIVED'
+      )
+      SELECT ((instant AT TIME ZONE 'UTC' AT TIME ZONE 'America/La_Paz')::date)::text AS date,
+             SUM(registered)::int AS registered,
+             SUM(completed)::int AS completed
+      FROM milestones
+      GROUP BY 1
+      ORDER BY 1 DESC
+    `;
+  }
+
   async import(filename: string, sourceHash: string, workbook: Buffer, importedBy: string, activities: GanttActivityInput[]) {
     return this.prisma.$transaction(async (transaction) => {
       await transaction.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(80713)`;

@@ -22,8 +22,9 @@ function isItemActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function Navigation({ username, onLogout, isLoggingOut }: {
+export function Navigation({ username, isSupervisor, onLogout, isLoggingOut }: {
   username: string;
+  isSupervisor: boolean;
   onLogout: () => void;
   isLoggingOut: boolean;
 }) {
@@ -35,7 +36,7 @@ export function Navigation({ username, onLogout, isLoggingOut }: {
         <Link href="/" className="text-base font-bold text-brand-700">
           Fichas Técnicas
         </Link>
-        <ul className="order-last grid w-full grid-cols-[.65fr_1.25fr_1.15fr_1fr] items-center gap-1 sm:order-none sm:flex sm:w-auto sm:gap-2">
+        {!isSupervisor && <ul className="order-last grid w-full grid-cols-[.65fr_1.25fr_1.15fr_1fr] items-center gap-1 sm:order-none sm:flex sm:w-auto sm:gap-2">
           {NAVIGATION_ITEMS.map((item) => (
             <li key={item.href}>
               <Link
@@ -51,7 +52,7 @@ export function Navigation({ username, onLogout, isLoggingOut }: {
               </Link>
             </li>
           ))}
-        </ul>
+        </ul>}
         <button
           type="button"
           disabled={isLoggingOut}

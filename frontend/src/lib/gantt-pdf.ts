@@ -63,7 +63,8 @@ function drawPage(
   box(MARGIN, 26, width, 28, '#16334E');
   label('Cronograma de mantenimiento', MARGIN, 26, width, 28, 17, '#FFFFFF', true);
   box(MARGIN, 54, width, 16, '#EAF1F7');
-  label(`LAFAR  |  ${layout.period}  |  Impresión en carta`, MARGIN, 54, width, 16, 9, '#354B62');
+  label(`LAFAR  |  ${layout.period}  |  ${layout.computerPlan.dailyTarget} computadoras por jornada (laptops, PC y Mac)`,
+    MARGIN, 54, width, 16, 9, '#354B62');
 
   ['ID', 'Sede', 'Actividad resumida', 'Modalidad'].forEach((text, index) =>
     cell(index, 75, 35, text, '#16334E', '#FFFFFF', 8.8, true, true));

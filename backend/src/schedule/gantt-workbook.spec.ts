@@ -22,6 +22,18 @@ function template(plannedEnd = '2026-12-09'): Uint8Array {
 }
 
 describe('Cronograma Excel', () => {
+  it('plans eight computers per distinct scheduled day, including multiday activities', () => {
+    const first = readGanttActivities(template('2026-12-10'))[0]!;
+    const layout = buildGanttPrintLayout([
+      first,
+      { ...first, code: '2.2', plannedStart: new Date('2026-12-10'), plannedEnd: new Date('2026-12-11') },
+      { ...first, code: '2.3', plannedStart: new Date('2026-12-14'), plannedEnd: new Date('2026-12-14') },
+    ], 'plantilla');
+    expect(layout).toMatchObject({
+      computerPlan: { startsOn: '2026-12-09', dailyTarget: 8, scheduledDays: 4, totalTarget: 32 },
+    });
+  });
+
   it('lee las fechas planificadas y rechaza una fecha de fin anterior', () => {
     expect(readGanttActivities(template())).toEqual([
       expect.objectContaining({ code: '2.1', site: 'Oficina Central', plannedStart: new Date('2026-12-09') }),
