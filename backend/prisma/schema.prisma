@@ -84,13 +84,47 @@ model TechnicalSheet {
   createdAt    DateTime              @default(now())
   updatedAt    DateTime              @updatedAt
   deletedAt    DateTime?
+  scheduleActivityId String?
 
   department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  scheduleActivity MaintenanceScheduleActivity? @relation(fields: [scheduleActivityId], references: [id], onDelete: Restrict)
   history    TechnicalSheetEvent[]
 
   @@index([departmentId, status])
   @@index([assignedTo])
+  @@index([scheduleActivityId])
   @@map("technical_sheets")
+}
+
+model MaintenanceSchedule {
+  id         String   @id @default(uuid())
+  filename   String
+  sourceHash String
+  workbook   Bytes
+  importedAt DateTime @default(now())
+  importedBy String
+
+  activities MaintenanceScheduleActivity[]
+
+  @@map("maintenance_schedules")
+}
+
+model MaintenanceScheduleActivity {
+  id           String   @id @default(uuid())
+  scheduleId   String
+  code         String
+  site         String
+  title        String
+  modality     String
+  plannedStart DateTime @db.Date
+  plannedEnd   DateTime @db.Date
+  position     Int
+
+  schedule MaintenanceSchedule @relation(fields: [scheduleId], references: [id], onDelete: Restrict)
+  sheets   TechnicalSheet[]
+
+  @@unique([scheduleId, code])
+  @@map("maintenance_schedule_activities")
 }
 
 enum TechnicalSheetEventAction {

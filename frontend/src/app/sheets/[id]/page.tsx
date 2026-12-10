@@ -2,10 +2,10 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import type { DepartmentFieldDefinition, TechnicalSheet } from '@/lib/types';
+import type { DepartmentFieldDefinition } from '@/lib/types';
 import { fetchFieldDefinitions, fetchTechnicalSheet } from '@/lib/api-client';
 import { useResource } from '@/lib/hooks/use-resource';
-import { formatDateTime, formatExtraValue } from '@/lib/format';
+import { formatDate, formatDateTime } from '@/lib/format';
 import { describeMaintenanceValue, MAINTENANCE_FIELDS } from '@/lib/maintenance';
 import type { Maintenance } from '@/lib/types';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import { ErrorState } from '@/components/ui/error-state';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { SheetHistory } from '@/components/sheets/sheet-history';
 import { SheetExportActions } from '@/components/sheets/sheet-export-actions';
-import { detailSheetReport } from '@/lib/sheet-report';
+import { buildExtraValueRows, detailSheetReport } from '@/lib/sheet-report';
 
 const EQUIPMENT_FIELDS = [
   'equipmentType', 'brand', 'serialNumber', 'assetCode', 'processor', 'screen', 'keyboard', 'peripherals',
@@ -54,40 +54,6 @@ function MaintenanceSection({ title, data, fields }: {
       </dl>
     </section>
   );
-}
-
-function buildExtraValueRows(
-  sheet: TechnicalSheet,
-  definitions: DepartmentFieldDefinition[],
-): { id: string; label: string; value: string }[] {
-  const rows: { id: string; label: string; value: string }[] = [];
-  const renderedKeys = new Set<string>();
-
-  for (const definition of definitions) {
-    if (!(definition.fieldKey in sheet.extraValues)) {
-      continue;
-    }
-    rows.push({
-      id: definition.id,
-      label: definition.label,
-      value: formatExtraValue(definition.fieldType, sheet.extraValues[definition.fieldKey]),
-    });
-    renderedKeys.add(definition.fieldKey);
-  }
-
-  // Valores históricos cuya definición fue eliminada: se muestran con la clave.
-  for (const [fieldKey, rawValue] of Object.entries(sheet.extraValues)) {
-    if (renderedKeys.has(fieldKey)) {
-      continue;
-    }
-    rows.push({
-      id: fieldKey,
-      label: fieldKey,
-      value: formatExtraValue('TEXT', rawValue),
-    });
-  }
-
-  return rows;
 }
 
 export default function TechnicalSheetDetailPage() {
@@ -144,6 +110,7 @@ export default function TechnicalSheetDetailPage() {
             <Button variant="ghost" className="min-h-11 px-3" onClick={() => window.print()}>Imprimir</Button>
           </div>
           <SheetExportActions
+            excelFilters={{ sheetId: sheet.id }}
             disabled={definitionsState.isLoading && Object.keys(sheet.extraValues).length > 0}
             report={() => detailSheetReport(sheet, extraValueRows, definitionsState.data ?? [])}
           />
@@ -165,6 +132,18 @@ export default function TechnicalSheetDetailPage() {
             <DetailRow label="Registro (hora de Bolivia)" value={formatDateTime(sheet.createdAt)} />
             <DetailRow label="Actualización (hora de Bolivia)" value={formatDateTime(sheet.updatedAt)} />
           </dl>
+        </section>
+
+        <section>
+          <h2 className="mb-2 text-base font-semibold text-slate-900">Cronograma</h2>
+          {sheet.scheduleActivity ? (
+            <dl className="grid gap-x-8 sm:grid-cols-2">
+              <DetailRow label="Actividad" value={`${sheet.scheduleActivity.code} · ${sheet.scheduleActivity.site}`} />
+              <DetailRow label="Área o equipo programado" value={sheet.scheduleActivity.title} />
+              <DetailRow label="Inicio planificado" value={formatDate(sheet.scheduleActivity.plannedStart)} />
+              <DetailRow label="Fin planificado" value={formatDate(sheet.scheduleActivity.plannedEnd)} />
+            </dl>
+          ) : <p className="text-sm text-slate-600">Fuera de cronograma</p>}
         </section>
 
         {sheet.notes && (

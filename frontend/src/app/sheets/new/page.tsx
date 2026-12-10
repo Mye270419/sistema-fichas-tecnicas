@@ -1,6 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { fetchDepartments } from '@/lib/api-client';
 import { useResource } from '@/lib/hooks/use-resource';
@@ -10,8 +11,9 @@ import { LoadingState } from '@/components/ui/loading-state';
 import { ErrorState } from '@/components/ui/error-state';
 import { TechnicalSheetForm } from '@/components/forms/technical-sheet-form';
 
-export default function NewTechnicalSheetPage() {
+function NewTechnicalSheetContent() {
   const router = useRouter();
+  const activity = useSearchParams().get('actividad') ?? undefined;
   const departmentsState = useResource(() => fetchDepartments({ isActive: true }), []);
 
   if (departmentsState.isLoading) {
@@ -39,6 +41,7 @@ export default function NewTechnicalSheetPage() {
         {departmentsState.data?.length ? (
           <TechnicalSheetForm
             departments={departmentsState.data}
+            initialActivityId={activity}
             onSaved={(sheet) => router.push(`/sheets/${sheet.id}`)}
             onCancel={() => router.push('/sheets')}
           />
@@ -51,4 +54,8 @@ export default function NewTechnicalSheetPage() {
       </Card>
     </div>
   );
+}
+
+export default function NewTechnicalSheetPage() {
+  return <Suspense fallback={<LoadingState message="Cargando ficha técnica..." />}><NewTechnicalSheetContent /></Suspense>;
 }

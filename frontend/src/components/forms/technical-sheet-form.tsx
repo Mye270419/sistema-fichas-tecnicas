@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from 'react';
 import type { Department, Maintenance, TechnicalSheet, TechnicalSheetStatus } from '@/lib/types';
-import { createTechnicalSheet, fetchFieldDefinitions, updateTechnicalSheet } from '@/lib/api-client';
+import { createTechnicalSheet, fetchFieldDefinitions, fetchSchedule, updateTechnicalSheet } from '@/lib/api-client';
 import { ApiRequestError, toErrorMessage, toFieldErrors } from '@/lib/errors';
 import { useResource } from '@/lib/hooks/use-resource';
 import { TECHNICAL_SHEET_STATUS_LABELS, TECHNICAL_SHEET_STATUS_OPTIONS } from '@/lib/constants';
@@ -13,15 +13,17 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { DynamicExtraFields } from './dynamic-extra-fields';
 import { MaintenanceFields } from './maintenance-fields';
+import { formatDate } from '@/lib/format';
 
 interface TechnicalSheetFormProps {
   departments: Department[];
   initialSheet?: TechnicalSheet;
+  initialActivityId?: string;
   onSaved: (sheet: TechnicalSheet) => void;
   onCancel: () => void;
 }
 
-export function TechnicalSheetForm({ departments, initialSheet, onSaved, onCancel }: TechnicalSheetFormProps) {
+export function TechnicalSheetForm({ departments, initialSheet, initialActivityId, onSaved, onCancel }: TechnicalSheetFormProps) {
   const [status, setStatus] = useState<TechnicalSheetStatus>(initialSheet?.status ?? 'ACTIVE');
   const [structured, setStructured] = useState(!initialSheet || !!initialSheet.maintenance);
   const [maintenance, setMaintenance] = useState<Maintenance>(
@@ -32,6 +34,13 @@ export function TechnicalSheetForm({ departments, initialSheet, onSaved, onCance
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [activityId, setActivityId] = useState(initialSheet?.scheduleActivity?.id ?? initialActivityId ?? '');
+  const schedule = useResource(fetchSchedule, []);
+  const activities = schedule.data?.activities ?? [];
+  const priorActivity = initialSheet?.scheduleActivity;
+  const choices = priorActivity && !activities.some((item) => item.id === priorActivity.id)
+    ? [priorActivity, ...activities] : activities;
+  const selectedActivity = choices.find((activity) => activity.id === activityId);
 
   const previousDepartment = !structured ? initialSheet?.departmentId : undefined;
   const definitions = useResource(
@@ -60,6 +69,7 @@ export function TechnicalSheetForm({ departments, initialSheet, onSaved, onCance
       status,
       notes: text('notes'),
       maintenance: structured ? maintenance : undefined,
+      scheduleActivityId: selectedActivity?.id ?? null,
     };
 
     setIsSubmitting(true);
@@ -110,6 +120,30 @@ export function TechnicalSheetForm({ departments, initialSheet, onSaved, onCance
             onChange={(event) => setStatus(event.target.value as TechnicalSheetStatus)}
           />
         )}
+      </div>
+
+      <div className="min-w-0">
+        <Select
+          label="Actividad del cronograma"
+          options={[
+            { value: '', label: 'Fuera de cronograma' },
+            ...choices.map(({ id, code, site, title }) => ({
+              value: id, label: `${code} · ${site} · ${title.length > 76 ? title.slice(0, 76) + '…' : title}`,
+            })),
+          ]}
+          value={selectedActivity?.id ?? ''}
+          disabled={schedule.isLoading || !!schedule.error}
+          onChange={(event) => setActivityId(event.target.value)}
+        />
+        {selectedActivity && (
+          <div className="mt-2 rounded-lg bg-brand-50 px-3 py-2 text-sm text-slate-700">
+            <p className="[overflow-wrap:anywhere]">{selectedActivity.title}</p>
+            <p className="mt-1 font-medium">
+              Planificado del {formatDate(selectedActivity.plannedStart)} al {formatDate(selectedActivity.plannedEnd)}
+            </p>
+          </div>
+        )}
+        {schedule.error && <p className="mt-2 text-sm text-red-700">No se pudo cargar el cronograma. Puedes guardar los demás datos de la ficha.</p>}
       </div>
 
       {initialSheet && !initialSheet.maintenance && (
@@ -171,7 +205,7 @@ export function TechnicalSheetForm({ departments, initialSheet, onSaved, onCance
       )}
       <div className="grid gap-2 sm:flex sm:items-center sm:justify-end">
         <Button variant="secondary" className="order-last min-h-11 sm:order-none" onClick={onCancel} disabled={isSubmitting}>Cancelar</Button>
-        <Button type="submit" className="min-h-11" isLoading={isSubmitting}>
+        <Button type="submit" className="min-h-11" disabled={!!activityId && schedule.isLoading} isLoading={isSubmitting}>
           {!initialSheet ? 'Registrar recepción' : closing && initialSheet.status !== 'ARCHIVED' ? 'Cerrar ficha' : 'Guardar cambios'}
         </Button>
       </div>

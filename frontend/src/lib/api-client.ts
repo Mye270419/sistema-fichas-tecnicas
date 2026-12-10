@@ -15,6 +15,8 @@ import type {
   ApiErrorBody,
   Session,
   SheetExportRow,
+  MaintenanceSchedule,
+  SchedulePrintReport,
 } from './types';
 import { ApiRequestError, extractApiErrorMessage, UNEXPECTED_ERROR_MESSAGE } from './errors';
 import { clearSessionToken, readSessionToken } from './session';
@@ -67,7 +69,7 @@ async function parseErrorBody(response: Response): Promise<ApiErrorBody | null> 
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}, authenticated = true): Promise<T> {
+async function requestRaw(path: string, init: RequestInit = {}, authenticated = true): Promise<Response> {
   const token = authenticated ? readSessionToken() : null;
   const headers = buildRequestHeaders(init);
   if (token) headers.set('Authorization', `Bearer ${token}`);
@@ -89,6 +91,11 @@ async function request<T>(path: string, init: RequestInit = {}, authenticated = 
     );
   }
 
+  return response;
+}
+
+async function request<T>(path: string, init: RequestInit = {}, authenticated = true): Promise<T> {
+  const response = await requestRaw(path, init, authenticated);
   if (response.status === 204) {
     return undefined as T;
   }
@@ -191,6 +198,7 @@ export async function fetchTechnicalSheets(
 ): Promise<PaginatedResponse<TechnicalSheet>> {
   const queryString = buildQueryString({
     departmentId: filters.departmentId,
+    scheduleActivityId: filters.scheduleActivityId,
     status: filters.status,
     search: filters.search,
     page: filters.page,
@@ -203,9 +211,35 @@ export async function fetchTechnicalSheet(id: string): Promise<TechnicalSheet> {
   return request<TechnicalSheet>(`/api/technical-sheets/${id}`);
 }
 
-export function fetchTechnicalSheetExport({ departmentId, status, search }: TechnicalSheetFilters) {
-  const queryString = buildQueryString({ departmentId, status, search });
+export function fetchTechnicalSheetExport({ departmentId, scheduleActivityId, status, search }: TechnicalSheetFilters) {
+  const queryString = buildQueryString({ departmentId, scheduleActivityId, status, search });
   return request<SheetExportRow[]>(`/api/technical-sheets/export${queryString}`);
+}
+
+export async function fetchSchedule(): Promise<MaintenanceSchedule | null> {
+  return (await request<{ current: MaintenanceSchedule | null }>('/api/schedule')).current;
+}
+
+export function fetchSchedulePrintReport(): Promise<SchedulePrintReport> {
+  return request<SchedulePrintReport>('/api/schedule/report');
+}
+
+export async function uploadSchedule(file: File): Promise<MaintenanceSchedule> {
+  if (file.size > 64 * 1024) throw new Error('Selecciona un archivo Excel de hasta 64 KB.');
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const workbook = window.btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
+  return request<MaintenanceSchedule>('/api/schedule', {
+    method: 'POST',
+    body: JSON.stringify({ filename: file.name, workbook }),
+  });
+}
+
+export async function fetchScheduleWorkbook({
+  departmentId, scheduleActivityId, status, search, sheetId,
+}: TechnicalSheetFilters & { sheetId?: string } = {}): Promise<Blob | null> {
+  const query = buildQueryString({ departmentId, scheduleActivityId, status, search, sheetId });
+  const file = await requestRaw(`/api/schedule/workbook${query}`);
+  return file.status === 204 ? null : file.blob();
 }
 
 export async function createTechnicalSheet(

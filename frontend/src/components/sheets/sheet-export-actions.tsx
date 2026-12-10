@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { SheetExportFormat } from '@/lib/export-sheets';
 import type { SheetReport } from '@/lib/sheet-report';
+import { downloadLafarWorkbook } from '@/lib/lafar-download';
 
-export function SheetExportActions({ report, disabled = false }: {
+export function SheetExportActions({ report, excelFilters, disabled = false }: {
   report: () => SheetReport | Promise<SheetReport>;
+  excelFilters: NonNullable<Parameters<typeof downloadLafarWorkbook>[0]>;
   disabled?: boolean;
 }) {
   const [pending, setPending] = useState<SheetExportFormat | null>(null);
@@ -16,6 +18,7 @@ export function SheetExportActions({ report, disabled = false }: {
     setPending(format);
     setError(null);
     try {
+      if (format === 'xlsx' && await downloadLafarWorkbook(excelFilters)) return;
       const file = await report();
       if (!file.tables.some((table) => table.rows.length > 0)) {
         setError('No hay fichas que coincidan con los filtros.');

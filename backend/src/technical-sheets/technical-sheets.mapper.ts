@@ -1,6 +1,7 @@
 import { Department, Prisma, TechnicalSheet, TechnicalSheetEvent } from '@prisma/client';
 import { ExtraValues } from './helpers/extra-values.validator';
 import { toJsonRecord } from './helpers/extra-values.merger';
+import { toScheduleActivity, type ActivityRow } from '../schedule/schedule.mapper';
 
 export interface DepartmentSummary {
   id: string;
@@ -22,12 +23,14 @@ export interface TechnicalSheetResponse {
   maintenance: Prisma.JsonValue;
   revision: number;
   history?: Omit<TechnicalSheetEvent, 'sheetId'>[];
+  scheduleActivity: ReturnType<typeof toScheduleActivity> | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
 export type TechnicalSheetWithDepartment = TechnicalSheet & {
   department: Department;
+  scheduleActivity: ActivityRow | null;
   history?: TechnicalSheetEvent[];
 };
 
@@ -53,6 +56,7 @@ export function toTechnicalSheetResponse(
     maintenance: sheet.maintenance,
     revision: sheet.revision,
     history: sheet.history?.map(({ sheetId: _sheetId, ...event }) => event),
+    scheduleActivity: sheet.scheduleActivity ? toScheduleActivity(sheet.scheduleActivity) : null,
     createdAt: sheet.createdAt,
     updatedAt: sheet.updatedAt,
   };

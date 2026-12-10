@@ -28,6 +28,10 @@ export class CreateTechnicalSheetDto {
   @IsUUID()
   departmentId!: string;
 
+  @IsOptional()
+  @IsUUID()
+  scheduleActivityId?: string | null;
+
   @IsString()
   @Transform(trimText)
   @MinLength(3)

@@ -51,6 +51,43 @@ export interface Session {
   expiresAt: string;
 }
 
+export interface ScheduleActivity {
+  id: string;
+  scheduleId: string;
+  code: string;
+  site: string;
+  title: string;
+  modality: string;
+  plannedStart: string;
+  plannedEnd: string;
+}
+
+export interface MaintenanceSchedule {
+  id: string;
+  filename: string;
+  importedAt: string;
+  importedBy: string;
+  activities: (ScheduleActivity & { total: number; closed: number })[];
+  printLayout: GanttPrintLayout;
+}
+
+export interface GanttPrintLayout {
+  period: string;
+  days: number;
+  columns: { month: string; label: string; width: number }[];
+  rows: { code: string; site: string; title: string; modality: string; phase: number; blocks: number[] }[];
+}
+
+export interface SchedulePrintReport {
+  printLayout: GanttPrintLayout;
+  sheets: TechnicalSheet[];
+  definitions: SheetReportFieldDefinition[];
+}
+
+export type SheetReportFieldDefinition = Pick<
+  DepartmentFieldDefinition, 'id' | 'departmentId' | 'fieldKey' | 'fieldType' | 'label'
+>;
+
 export interface Department {
   id: string;
   code: string;
@@ -95,6 +132,7 @@ export interface TechnicalSheet {
   maintenance: Maintenance | null;
   revision: number;
   history?: SheetHistoryEvent[];
+  scheduleActivity: ScheduleActivity | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -177,6 +215,7 @@ export interface UpdateFieldDefinitionInput {
 export interface CreateTechnicalSheetInput {
   code?: string;
   departmentId: string;
+  scheduleActivityId?: string | null;
   title: string;
   assignedTo: string;
   location: string;
@@ -187,6 +226,7 @@ export interface CreateTechnicalSheetInput {
 }
 
 export interface UpdateTechnicalSheetInput {
+  scheduleActivityId?: string | null;
   title?: string;
   assignedTo?: string;
   location?: string;
@@ -199,6 +239,7 @@ export interface UpdateTechnicalSheetInput {
 }
 
 export interface TechnicalSheetFilters {
+  scheduleActivityId?: string;
   departmentId?: string;
   status?: TechnicalSheetStatus;
   search?: string;

@@ -7,6 +7,7 @@ import { TechnicalSheetsModule } from './technical-sheets/technical-sheets.modul
 import { MetricsModule } from './metrics/metrics.module';
 import { HealthController } from './health/health.controller';
 import { AuthModule } from './auth/auth.module';
+import { ScheduleModule } from './schedule/schedule.module';
 
 @Module({
   controllers: [HealthController],
@@ -18,6 +19,7 @@ import { AuthModule } from './auth/auth.module';
     FieldDefinitionsModule,
     TechnicalSheetsModule,
     MetricsModule,
+    ScheduleModule,
   ],
 })
 export class AppModule {}

@@ -2,6 +2,7 @@ import { Prisma, TechnicalSheetStatus } from '@prisma/client';
 
 export interface TechnicalSheetFilters {
   departmentId?: string;
+  scheduleActivityId?: string;
   status?: TechnicalSheetStatus;
   search?: string;
 }
@@ -13,7 +14,7 @@ export interface TechnicalSheetFilters {
 export function buildTechnicalSheetWhere(
   filters: TechnicalSheetFilters,
 ): Prisma.TechnicalSheetWhereInput {
-  const where: Prisma.TechnicalSheetWhereInput = { deletedAt: null };
+  const where: Prisma.TechnicalSheetWhereInput = { deletedAt: null, scheduleActivityId: filters.scheduleActivityId };
 
   if (filters.departmentId) {
     where.departmentId = filters.departmentId;

@@ -13,6 +13,8 @@ import { PrismaService } from '../prisma/prisma.service';
 const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
 const LOGIN_WINDOW_MS = 60_000;
 const MAX_FAILED_LOGINS = 30;
+const MIN_PASSWORD_LENGTH = 12;
+const LOOPBACK_MIN_PASSWORD_LENGTH = 8;
 
 function digest(value: string): Buffer {
   return createHash('sha256').update(value).digest();
@@ -85,7 +87,10 @@ export class AuthService implements OnModuleInit {
   private credentials() {
     const username = this.config.get<string>('AUTH_USERNAME')?.trim();
     const password = this.config.get<string>('AUTH_PASSWORD');
-    if (!username || username.length > 80 || !password || password.length < 12 || password.length > 200) {
+    const allowShortLocalPassword = this.config.get<string>('HOST') === '127.0.0.1' &&
+      this.config.get<string>('AUTH_ALLOW_SHORT_LOCAL_PASSWORD') === 'true';
+    const minimumLength = allowShortLocalPassword ? LOOPBACK_MIN_PASSWORD_LENGTH : MIN_PASSWORD_LENGTH;
+    if (!username || username.length > 80 || !password || password.length < minimumLength || password.length > 200) {
       throw new ServiceUnavailableException('Configure AUTH_USERNAME y AUTH_PASSWORD para habilitar el acceso.');
     }
     return { username, password };

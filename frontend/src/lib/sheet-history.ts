@@ -17,9 +17,14 @@ const GENERAL_LABELS: Record<string, string> = {
   location: 'Ubicación',
   status: 'Estado',
   notes: 'Problema reportado / notas',
+  scheduleActivity: 'Actividad del cronograma',
 };
 
 export function formatHistoryValue(field: string, value: unknown, structured: boolean): string {
+  if (field === 'scheduleActivity') {
+    if (value && typeof value === 'object' && 'code' in value && 'site' in value) return `${value.code} · ${value.site}`;
+    return 'Fuera de cronograma';
+  }
   if (value == null || value === '') return '—';
   if (field === 'status') {
     const labels = structured ? MAINTENANCE_STATUS_LABELS : TECHNICAL_SHEET_STATUS_LABELS;
@@ -33,7 +38,7 @@ export function formatHistoryValue(field: string, value: unknown, structured: bo
   return typeof value === 'object' ? JSON.stringify(value) : String(value);
 }
 
-export function historyFieldLabels(definitions: DepartmentFieldDefinition[]) {
+export function historyFieldLabels(definitions: Pick<DepartmentFieldDefinition, 'fieldKey' | 'label'>[]) {
   return Object.fromEntries([
     ...Object.entries(GENERAL_LABELS),
     ...Object.entries(MAINTENANCE_FIELDS).map(([key, label]) => [`maintenance.${key}`, label]),

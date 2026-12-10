@@ -17,6 +17,7 @@ import { ExtraValues, validateExtraValues } from './helpers/extra-values.validat
 import { mergeExtraValues, toJsonRecord, toInputJsonValue } from './helpers/extra-values.merger';
 import { buildTechnicalSheetWhere } from './helpers/technical-sheet.filter';
 import { buildMaintenance, sheetChanges } from './helpers/maintenance';
+import { activityChange } from '../schedule/schedule.mapper';
 
 const REVISION_CONFLICT = 'La ficha cambió desde que la abriste. Vuelve a cargarla antes de guardar.';
 
@@ -57,9 +58,11 @@ export class TechnicalSheetsService {
     const status = dto.status ?? TechnicalSheetStatus.ACTIVE;
     const maintenance = dto.maintenance ? buildMaintenance(dto.maintenance, status, notes) : null;
     const extraValues = await this.resolveExtras(dto.departmentId, {}, dto.extraValues, !!maintenance);
+    const activity = await this.resolveScheduleActivity(dto.scheduleActivityId);
 
     return toTechnicalSheetResponse(await this.repository.create(department.code, dto.code ?? undefined, {
       department: { connect: { id: dto.departmentId } },
+      ...(activity ? { scheduleActivity: { connect: { id: activity.id } } } : {}),
       title,
       assignedTo,
       location,
@@ -72,7 +75,10 @@ export class TechnicalSheetsService {
           revision: 0,
           action: TechnicalSheetEventAction.CREATED,
           author,
-          changes: sheetChanges({}, { title, assignedTo, location, status, notes, maintenance, extraValues }),
+          changes: {
+            ...sheetChanges({}, { title, assignedTo, location, status, notes, maintenance, extraValues }),
+            ...activityChange(null, activity),
+          },
         },
       },
     }));
@@ -95,7 +101,12 @@ export class TechnicalSheetsService {
     const extraValues = dto.extraValues
       ? await this.resolveExtras(sheet.departmentId, previousExtras, dto.extraValues, !!maintenance)
       : previousExtras;
-    const changes = sheetChanges(sheet, { title, assignedTo, location, status, notes, maintenance, extraValues });
+    const activity = dto.scheduleActivityId === undefined || dto.scheduleActivityId === sheet.scheduleActivityId
+      ? sheet.scheduleActivity : await this.resolveScheduleActivity(dto.scheduleActivityId);
+    const changes = {
+      ...sheetChanges(sheet, { title, assignedTo, location, status, notes, maintenance, extraValues }),
+      ...activityChange(sheet.scheduleActivity, activity),
+    };
     const note = dto.logNote?.trim() || null;
     const hasChanges = Object.keys(changes).length > 0;
     if (!hasChanges && !note) return toTechnicalSheetResponse(sheet);
@@ -111,6 +122,8 @@ export class TechnicalSheetsService {
         location,
         status,
         notes,
+        ...(activity?.id !== sheet.scheduleActivity?.id
+          ? { scheduleActivity: activity ? { connect: { id: activity.id } } : { disconnect: true } } : {}),
         maintenance: maintenance ?? Prisma.DbNull,
         extraValues: toInputJsonValue(extraValues),
         revision: { increment: 1 },
@@ -130,6 +143,13 @@ export class TechnicalSheetsService {
     const sheet = await this.repository.findById(id);
     if (!sheet) throw new NotFoundException('Ficha técnica no encontrada.');
     return sheet;
+  }
+
+  private async resolveScheduleActivity(id?: string | null) {
+    if (!id) return null;
+    const activity = await this.repository.findScheduleActivity(id);
+    if (!activity) throw new BadRequestException('La actividad del cronograma no existe.');
+    return activity;
   }
 
   private async resolveExtras(

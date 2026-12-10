@@ -18,6 +18,10 @@ export class TechnicalSheetQueryDto {
   departmentId?: string;
 
   @IsOptional()
+  @IsUUID()
+  scheduleActivityId?: string;
+
+  @IsOptional()
   @IsEnum(TechnicalSheetStatus)
   status?: TechnicalSheetStatus;
 

@@ -1,3 +1,4 @@
+import type { jsPDF as PdfDocument } from 'jspdf';
 import type { SheetReport } from './sheet-report';
 import { excelDateTime, formatDateTime } from './format';
 
@@ -21,44 +22,59 @@ export async function downloadSheetReport(report: SheetReport, format: SheetExpo
     return;
   }
 
-  const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: report.landscape ? 'landscape' : 'portrait',
     format: 'a4',
     compress: true,
   });
+  await appendSheetReportPages(doc, [report]);
+  doc.save(`${report.filename}.pdf`);
+}
 
-  report.tables.forEach((table, index) => {
-    if (index > 0) doc.addPage('a4', 'landscape');
-    const tableWidth = doc.internal.pageSize.getWidth() - 24;
-    const totalWidth = table.columns.reduce((total, column) => total + column.excelWidth, 0);
-    const columnStyles = Object.fromEntries(
-      table.columns.map(({ excelWidth }, column) => [
-        column,
-        { cellWidth: tableWidth * excelWidth / totalWidth },
-      ]),
-    );
-    autoTable(doc, {
-      head: [table.columns.map(({ label }) => label)],
-      body: table.rows.map((row) => row.map((value) => value instanceof Date ? formatDateTime(value) : value)),
-      margin: { top: 28, right: 12, bottom: 14, left: 12 },
-      styles: { overflow: 'linebreak', fontSize: 8.5, cellPadding: 2.5 },
-      headStyles: { fillColor: [30, 64, 175] },
-      rowPageBreak: 'avoid',
-      columnStyles,
-      willDrawPage: () => {
-        doc.setTextColor(15, 23, 42);
-        doc.setFontSize(15);
-        doc.text(index > 0 ? `${report.title} · ${table.name}` : report.title, 12, 13);
-        doc.setFontSize(9);
-        doc.text('Fecha y hora de Bolivia', 12, 20);
-      },
-      didDrawPage: () => {
-        doc.setFontSize(8);
-        doc.text(`Página ${doc.getNumberOfPages()}`, 12, doc.internal.pageSize.getHeight() - 6);
-      },
+export async function appendSheetReportPages(doc: PdfDocument, reports: SheetReport[], {
+  format = 'a4',
+  unit = 'mm',
+  append = false,
+}: { format?: 'a4' | 'letter'; unit?: 'mm' | 'pt'; append?: boolean } = {}): Promise<void> {
+  if (!reports.length) return;
+  const { autoTable } = await import('jspdf-autotable');
+  const scale = unit === 'pt' ? 72 / 25.4 : 1;
+  const horizontal = 12 * scale;
+
+  reports.forEach((report, reportIndex) => {
+    report.tables.forEach((table, index) => {
+      if (index > 0 || reportIndex > 0 || append) {
+        doc.addPage(format, index > 0 || report.landscape ? 'landscape' : 'portrait');
+      }
+      const tableWidth = doc.internal.pageSize.getWidth() - horizontal * 2;
+      const totalWidth = table.columns.reduce((total, column) => total + column.excelWidth, 0);
+      const columnStyles = Object.fromEntries(
+        table.columns.map(({ excelWidth }, column) => [
+          column,
+          { cellWidth: tableWidth * excelWidth / totalWidth },
+        ]),
+      );
+      autoTable(doc, {
+        head: [table.columns.map(({ label }) => label)],
+        body: table.rows.map((row) => row.map((value) => value instanceof Date ? formatDateTime(value) : value)),
+        margin: { top: 28 * scale, right: horizontal, bottom: 14 * scale, left: horizontal },
+        styles: { overflow: 'linebreak', fontSize: 8.5, cellPadding: 2.5 * scale },
+        headStyles: { fillColor: [30, 64, 175] },
+        rowPageBreak: 'avoid',
+        columnStyles,
+        willDrawPage: () => {
+          doc.setTextColor(15, 23, 42);
+          doc.setFontSize(15);
+          doc.text(index > 0 ? `${report.title} · ${table.name}` : report.title, horizontal, 13 * scale);
+          doc.setFontSize(9);
+          doc.text('Fecha y hora de Bolivia', horizontal, 20 * scale);
+        },
+        didDrawPage: () => {
+          doc.setFontSize(8);
+          doc.text(`Página ${doc.getNumberOfPages()}`, horizontal, doc.internal.pageSize.getHeight() - 6 * scale);
+        },
+      });
     });
   });
-
-  doc.save(`${report.filename}.pdf`);
 }

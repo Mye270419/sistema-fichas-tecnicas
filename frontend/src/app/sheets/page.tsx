@@ -1,7 +1,8 @@
 'use client';
 
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import type { PaginatedResponse, TechnicalSheet } from '@/lib/types';
 import { deleteTechnicalSheet, fetchDepartments, fetchTechnicalSheetExport, fetchTechnicalSheets } from '@/lib/api-client';
 import { useResource } from '@/lib/hooks/use-resource';
@@ -118,7 +119,8 @@ function Pagination({
   );
 }
 
-export default function TechnicalSheetsPage() {
+function TechnicalSheetsContent() {
+  const scheduleActivityId = useSearchParams().get('actividad') || undefined;
   const [filters, setFilters] = useState<SheetFiltersState>(EMPTY_SHEET_FILTERS);
   const [page, setPage] = useState(1);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -129,6 +131,7 @@ export default function TechnicalSheetsPage() {
     departmentId: filters.departmentId || undefined,
     status: filters.status || undefined,
     search: debouncedSearch.trim() || undefined,
+    scheduleActivityId,
   };
 
   const departmentsState = useResource(() => fetchDepartments(), []);
@@ -140,12 +143,12 @@ export default function TechnicalSheetsPage() {
         page,
         limit: DEFAULT_PAGE_SIZE,
       }),
-    [filters.departmentId, filters.status, debouncedSearch, page],
+    [filters.departmentId, filters.status, debouncedSearch, scheduleActivityId, page],
   );
 
   useEffect(() => {
     setPage(1);
-  }, [filters.departmentId, filters.status, debouncedSearch]);
+  }, [filters.departmentId, filters.status, debouncedSearch, scheduleActivityId]);
 
   function handleFiltersChange(nextFilters: SheetFiltersState): void {
     setFilters(nextFilters);
@@ -199,10 +202,17 @@ export default function TechnicalSheetsPage() {
             Recepciones y mantenimientos por departamento.
           </p>
         </div>
-        <Link href="/sheets/new" className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 sm:w-auto">
+        <Link href={scheduleActivityId ? `/sheets/new?actividad=${encodeURIComponent(scheduleActivityId)}` : '/sheets/new'} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 sm:w-auto">
           Nueva ficha técnica
         </Link>
       </header>
+
+      {scheduleActivityId && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm">
+          <span>{sheets[0]?.scheduleActivity ? `Actividad ${sheets[0].scheduleActivity.code} · ${sheets[0].scheduleActivity.site}` : 'Fichas de la actividad seleccionada'}</span>
+          <Link href="/sheets" className="py-2 font-medium text-brand-700 underline">Ver todas las fichas</Link>
+        </div>
+      )}
 
       <Card
         title="Filtros"
@@ -223,6 +233,7 @@ export default function TechnicalSheetsPage() {
         )}
         <div className="mb-4">
           <SheetExportActions
+            excelFilters={query}
             disabled={!meta?.total || sheetsState.isLoading || !!sheetsState.error || filters.search.trim() !== debouncedSearch.trim()}
             report={async () => listSheetReport(await fetchTechnicalSheetExport(query))}
           />
@@ -280,4 +291,8 @@ export default function TechnicalSheetsPage() {
       </Card>
     </div>
   );
+}
+
+export default function TechnicalSheetsPage() {
+  return <Suspense fallback={<LoadingState message="Cargando fichas técnicas..." />}><TechnicalSheetsContent /></Suspense>;
 }

@@ -3,11 +3,12 @@ import { Prisma, TechnicalSheetEventAction } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { nextSheetCode } from './helpers/sheet-code.generator';
 import { TechnicalSheetWithDepartment } from './technical-sheets.mapper';
+import { ACTIVITY_SELECT } from '../schedule/schedule.mapper';
 
-const DEPARTMENT_INCLUDE = { department: true } as const;
+const SHEET_INCLUDE = { department: true, scheduleActivity: { select: ACTIVITY_SELECT } } as const;
 const SHEET_ORDER = [{ createdAt: 'desc' }, { id: 'desc' }] satisfies Prisma.TechnicalSheetOrderByWithRelationInput[];
 const DETAIL_INCLUDE = {
-  ...DEPARTMENT_INCLUDE,
+  ...SHEET_INCLUDE,
   history: { orderBy: { revision: 'desc' } },
 } satisfies Prisma.TechnicalSheetInclude;
 
@@ -23,7 +24,7 @@ export class TechnicalSheetsRepository {
     const [items, total] = await Promise.all([
       this.prisma.technicalSheet.findMany({
         where,
-        include: DEPARTMENT_INCLUDE,
+        include: SHEET_INCLUDE,
         orderBy: SHEET_ORDER,
         skip: (page - 1) * limit,
         take: limit,
@@ -58,6 +59,10 @@ export class TechnicalSheetsRepository {
       where: { id, deletedAt: null },
       include: DETAIL_INCLUDE,
     });
+  }
+
+  findScheduleActivity(id: string) {
+    return this.prisma.maintenanceScheduleActivity.findUnique({ where: { id }, select: ACTIVITY_SELECT });
   }
 
   create(
