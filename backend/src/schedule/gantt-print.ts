@@ -63,32 +63,7 @@ function shortDate(date: Date, includeMonth: boolean): string {
   return includeMonth ? `${day}/${String(date.getUTCMonth() + 1).padStart(2, '0')}` : day;
 }
 
-function fallbackTitle(title: string): string {
-  const words = title.trim().replace(/\s+/g, ' ');
-  if (words.length <= 90) return words;
-  const limit = words.lastIndexOf(' ', 87);
-  return words.slice(0, limit > 0 ? limit : 87) + '…';
-}
-
-function matchingLabels(sourceHash: string, input?: string): Record<string, string> {
-  if (!input) return {};
-  try {
-    const config = JSON.parse(input) as { sourceHash?: unknown; titles?: unknown } | null;
-    if (config?.sourceHash !== sourceHash || !config.titles || typeof config.titles !== 'object') return {};
-    return Object.fromEntries(Object.entries(config.titles).filter(
-      (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].length <= 160,
-    ));
-  } catch {
-    return {};
-  }
-}
-
-export function buildGanttPrintLayout(
-  activities: GanttPrintActivity[],
-  sourceHash: string,
-  configuredLabels?: string,
-): GanttPrintLayout {
-  const labels = matchingLabels(sourceHash, configuredLabels);
+export function buildGanttPrintLayout(activities: GanttPrintActivity[]): GanttPrintLayout {
   const intervalKey = (activity: GanttPrintActivity) =>
     `${activity.plannedStart.getTime()}/${activity.plannedEnd.getTime()}`;
   const slots = [...new Map(activities.map((activity) => [intervalKey(activity), activity])).values()]
@@ -110,7 +85,7 @@ export function buildGanttPrintLayout(
     return {
       code: activity.code,
       site: activity.site,
-      title: labels[activity.code]?.trim() || fallbackTitle(activity.title),
+      title: activity.title,
       modality: activity.modality,
       phase: (Number.parseInt(activity.code, 10) - 1 + 3) % 3,
       blocks,

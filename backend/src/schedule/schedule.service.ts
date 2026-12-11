@@ -1,5 +1,4 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { createHash } from 'node:crypto';
 import { buildTechnicalSheetWhere, type TechnicalSheetFilters } from '../technical-sheets/helpers/technical-sheet.filter';
 import { GanttWorkbookError, readGanttActivities, writeGanttReport, type GanttActivityInput } from './gantt-workbook';
@@ -11,15 +10,12 @@ import { toTechnicalSheetResponse } from '../technical-sheets/technical-sheets.m
 
 @Injectable()
 export class ScheduleService {
-  constructor(
-    private readonly repository: ScheduleRepository,
-    private readonly config: ConfigService,
-  ) {}
+  constructor(private readonly repository: ScheduleRepository) {}
 
   async current(scheduleId?: string) {
     const current = await this.repository.current(scheduleId);
     if (!current) return null;
-    const { activities, sourceHash, ...schedule } = current;
+    const { activities, ...schedule } = current;
     const [[registered, completed], computerProgress] = await Promise.all([
       this.repository.countSheets(current.id),
       this.repository.computerProgress(current.id),
@@ -31,7 +27,7 @@ export class ScheduleService {
     return {
       ...schedule,
       computerProgress,
-      printLayout: buildGanttPrintLayout(activities, sourceHash, this.config.get<string>('LAFAR_GANTT_PRINT_LABELS')),
+      printLayout: buildGanttPrintLayout(activities),
       activities: activities.map((activity) => ({
         ...toScheduleActivity(activity),
         total: totals.get(activity.id) ?? 0,
@@ -67,9 +63,7 @@ export class ScheduleService {
       query.sheetId || query.scheduleActivityId ? sheets[0]?.scheduleActivity?.scheduleId : undefined,
     );
     if (!source) return null;
-    const printLayout = buildGanttPrintLayout(
-      source.activities, source.sourceHash, this.config.get<string>('LAFAR_GANTT_PRINT_LABELS'),
-    );
+    const printLayout = buildGanttPrintLayout(source.activities);
     return writeGanttReport(source.workbook, buildGanttExport(sheets), printLayout);
   }
 
@@ -81,9 +75,7 @@ export class ScheduleService {
     const departments = [...new Set(sheets.map((sheet) => sheet.departmentId))];
     const definitions = departments.length ? await this.repository.fieldDefinitions(departments) : [];
     return {
-      printLayout: buildGanttPrintLayout(
-        schedule.activities, schedule.sourceHash, this.config.get<string>('LAFAR_GANTT_PRINT_LABELS'),
-      ),
+      printLayout: buildGanttPrintLayout(schedule.activities),
       sheets: sheets.map(toTechnicalSheetResponse),
       definitions,
     };

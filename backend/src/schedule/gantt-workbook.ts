@@ -351,7 +351,7 @@ function writeLetterWorksheet(layout: GanttPrintLayout, styles: Document) {
   append(view, 'selection', { pane: 'bottomRight', activeCell: 'E6', sqref: 'E6' });
   append(sheet, 'sheetFormatPr', { defaultRowHeight: '28' });
   const cols = append(sheet, 'cols');
-  [6, 21.5, 44, 10.5, ...layout.columns.map(({ width }) => width)].forEach((width, index) => {
+  [6, 21.5, 52, 10.5, ...layout.columns.map(({ width }) => width)].forEach((width, index) => {
     const n = String(index + 1);
     append(cols, 'col', { min: n, max: n, width: String(width), customWidth: '1' });
   });
@@ -382,7 +382,7 @@ function writeLetterWorksheet(layout: GanttPrintLayout, styles: Document) {
     format(light, '354B62', 10, false, false, false)));
   addRow(3, 6, []);
 
-  const headers = ['ID', 'Sede', 'Actividad resumida', 'Modalidad'];
+  const headers = ['ID', 'Sede', 'Actividad / Áreas y Equipos Programados', 'Modalidad'];
   const headerStyle = format(dark, 'FFFFFF', 9.3, true, true);
   let bandNumber = -1;
   const months = layout.columns.map(({ month }, index, all) => {
@@ -403,7 +403,12 @@ function writeLetterWorksheet(layout: GanttPrintLayout, styles: Document) {
 
   layout.rows.forEach(({ code, site, title, modality, phase, blocks }, index) => {
     const background = index % 2 ? 'F2F7FA' : 'FFFFFF';
-    addRow(index + 6, 28, [
+    // Allow for word wrapping, the indent and wider characters in the activity font.
+    const lines = title.split(/\r?\n/).reduce((count, line) => {
+      const wrapped = line.match(/.{1,40}(?:\s|$)|\S{40}|\S+/gu);
+      return count + Math.max(1, wrapped?.length ?? 0);
+    }, 0);
+    addRow(index + 6, Math.min(409, Math.max(28, lines * 15 + 4)), [
       { text: code, style: format(background, '24384E', 10.9, true, true) },
       { text: site, style: format(phaseFills[phase]!, '24384E', 10.9, true, false) },
       { text: title, style: format(background, '192D45', 11.5, false, false) },
@@ -421,7 +426,7 @@ function writeLetterWorksheet(layout: GanttPrintLayout, styles: Document) {
     format(light, '234466', 10.1, true, false, false),
   ));
   addRow(lastRow, 16, band(
-    'Los bloques indican días programados. El alcance completo se consulta en el cronograma original.',
+    'Los bloques indican días programados.',
     format('FFFFFF', '60758B', 9.5, false, false, false),
   ));
   merges.push(`A${lastRow - 1}:${lastColumn}${lastRow - 1}`, `A${lastRow}:${lastColumn}${lastRow}`);
@@ -430,8 +435,7 @@ function writeLetterWorksheet(layout: GanttPrintLayout, styles: Document) {
   append(sheet, 'printOptions', { horizontalCentered: '1' });
   append(sheet, 'pageMargins', { left: '0.34', right: '0.34', top: '0.37', bottom: '0.37', header: '0', footer: '0' });
   append(sheet, 'pageSetup', {
-    paperSize: '1', orientation: 'landscape', fitToWidth: '1',
-    fitToHeight: layout.rows.length <= 20 && layout.columns.length <= 18 ? '1' : '0',
+    paperSize: '1', orientation: 'landscape', fitToWidth: '1', fitToHeight: '0',
   });
   return { document: doc, area: `$A$1:$${lastColumn}$${lastRow}` };
 }
@@ -486,6 +490,8 @@ export function writeGanttReport(
     }
     append(definedNames, 'definedName', { name: '_xlnm.Print_Area', localSheetId }).textContent =
       `'${PRINT_SHEET}'!${area}`;
+    append(definedNames, 'definedName', { name: '_xlnm.Print_Titles', localSheetId }).textContent =
+      `'${PRINT_SHEET}'!$1:$5`;
   }
 
   save(BOOK, workbook);

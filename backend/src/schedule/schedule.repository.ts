@@ -15,7 +15,7 @@ export class ScheduleRepository {
       where: scheduleId ? { id: scheduleId } : undefined,
       orderBy: SCHEDULE_ORDER,
       select: {
-        id: true, filename: true, importedAt: true, importedBy: true, sourceHash: true,
+        id: true, filename: true, importedAt: true, importedBy: true,
         activities: { orderBy: { position: 'asc' }, select: ACTIVITY_SELECT },
       },
     });
@@ -80,7 +80,6 @@ export class ScheduleRepository {
   workbook(scheduleId?: string) {
     const select = {
       workbook: true,
-      sourceHash: true,
       activities: { orderBy: { position: 'asc' }, select: ACTIVITY_SELECT },
     } satisfies Prisma.MaintenanceScheduleSelect;
     return scheduleId

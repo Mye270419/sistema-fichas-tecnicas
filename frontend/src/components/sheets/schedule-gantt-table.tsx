@@ -20,7 +20,7 @@ export function ScheduleGanttTable({ layout }: { layout: GanttPrintLayout }) {
           <caption className="sr-only">Cronograma planificado de LAFAR, {layout.period}</caption>
           <thead>
             <tr className="bg-[#16334E] text-white">
-              {['ID', 'Sede', 'Actividad resumida', 'Modalidad'].map((header) => (
+              {['ID', 'Sede', 'Actividad / Áreas y Equipos Programados', 'Modalidad'].map((header) => (
                 <th key={header} rowSpan={2} scope="col" className="border border-slate-300 px-3 py-2 text-left">
                   {header}
                 </th>

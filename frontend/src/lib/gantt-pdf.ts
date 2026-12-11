@@ -4,23 +4,60 @@ import { appendSheetReportPages } from './export-sheets';
 import { buildExtraValueRows, detailSheetReport } from './sheet-report';
 
 const MARGIN = 26;
-const ROW_HEIGHT = 22.5;
+const BODY_TOP = 110;
+const FOOTER_HEIGHT = 46;
+const ACTIVITY_FONT_SIZE = 8.8;
+const ACTIVITY_LINE_HEIGHT = ACTIVITY_FONT_SIZE * 1.1;
+const MIN_ROW_HEIGHT = 22.5;
+const ROW_PADDING = 6;
 const COLORS = ['#235A82', '#10766C', '#604875'];
 const TINTS = ['#D3E2EF', '#DAF0EB', '#EBE3F0'];
+
+type PrintRow = GanttPrintLayout['rows'][number] & { activityLines: string[]; height: number };
+
+function columnOffsets(doc: jsPDF, columns: GanttPrintLayout['columns']): number[] {
+  const width = doc.internal.pageSize.getWidth() - MARGIN * 2;
+  const weights = [6, 21.5, 52, 10.5, ...columns.map((column) => column.width)];
+  const totalWeight = weights.reduce((sum, value) => sum + value, 0);
+  const offsets = [MARGIN];
+  for (const weight of weights) offsets.push(offsets[offsets.length - 1]! + width * weight / totalWeight);
+  return offsets;
+}
+
+function* paginateRows(doc: jsPDF, rows: GanttPrintLayout['rows'], activityWidth: number): Generator<PrintRow[]> {
+  const bodyHeight = doc.internal.pageSize.getHeight() - MARGIN - FOOTER_HEIGHT - BODY_TOP;
+  const maxLines = Math.floor((bodyHeight - ROW_PADDING) / ACTIVITY_LINE_HEIGHT);
+  let page: PrintRow[] = [];
+  let usedHeight = 0;
+  for (const row of rows) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(ACTIVITY_FONT_SIZE);
+    const lines: string[] = doc.splitTextToSize(row.title, activityWidth - ROW_PADDING * 2);
+    for (let start = 0; start < lines.length; start += maxLines) {
+      const activityLines = lines.slice(start, start + maxLines);
+      const height = Math.max(MIN_ROW_HEIGHT, activityLines.length * ACTIVITY_LINE_HEIGHT + ROW_PADDING);
+      if (usedHeight + height > bodyHeight) {
+        yield page;
+        page = [];
+        usedHeight = 0;
+      }
+      page.push({ ...row, activityLines, height });
+      usedHeight += height;
+    }
+  }
+  if (page.length) yield page;
+}
 
 function drawPage(
   doc: jsPDF,
   layout: GanttPrintLayout,
-  rows: GanttPrintLayout['rows'],
+  rows: PrintRow[],
   columns: GanttPrintLayout['columns'],
+  offsets: number[],
   firstColumn: number,
   sheetCount: number,
 ) {
   const width = doc.internal.pageSize.getWidth() - MARGIN * 2;
-  const weights = [6, 21.5, 44, 10.5, ...columns.map((column) => column.width)];
-  const totalWeight = weights.reduce((sum, value) => sum + value, 0);
-  const offsets = [MARGIN];
-  for (const weight of weights) offsets.push(offsets[offsets.length - 1]! + width * weight / totalWeight);
 
   function box(x: number, y: number, w: number, h: number, fill: string, grid = false) {
     doc.setFillColor(fill);
@@ -30,7 +67,7 @@ function drawPage(
   }
 
   function label(
-    value: string, x: number, y: number, w: number, h: number,
+    value: string | string[], x: number, y: number, w: number, h: number,
     size: number, color: string, bold = false, centered = false, limit = 2,
   ) {
     doc.setFont('helvetica', bold ? 'bold' : 'normal');
@@ -38,8 +75,8 @@ function drawPage(
     doc.setTextColor(color);
     const padding = centered ? 2 : 6;
     const available = w - padding * 2;
-    const lines: string[] = doc.splitTextToSize(value, available);
-    if (lines.length > limit) {
+    const lines: string[] = typeof value === 'string' ? doc.splitTextToSize(value, available) : value;
+    if (typeof value === 'string' && lines.length > limit) {
       lines.length = limit;
       let last = lines[limit - 1] ?? '';
       while (last && doc.getTextWidth(last + '…') > available) last = last.slice(0, -1);
@@ -52,7 +89,7 @@ function drawPage(
     });
   }
 
-  const cell = (index: number, y: number, height: number, value: string, fill: string,
+  const cell = (index: number, y: number, height: number, value: string | string[], fill: string,
     color: string, size: number, bold = false, centered = false) => {
     const x = offsets[index]!;
     const w = offsets[index + 1]! - x;
@@ -66,7 +103,7 @@ function drawPage(
   label(`LAFAR  |  ${layout.period}  |  ${layout.computerPlan.dailyTarget} computadoras por jornada (laptops, PC y Mac)`,
     MARGIN, 54, width, 16, 9, '#354B62');
 
-  ['ID', 'Sede', 'Actividad resumida', 'Modalidad'].forEach((text, index) =>
+  ['ID', 'Sede', 'Actividad / Áreas y Equipos Programados', 'Modalidad'].forEach((text, index) =>
     cell(index, 75, 35, text, '#16334E', '#FFFFFF', 8.8, true, true));
   let monthBand = 0;
   for (let start = 0; start < columns.length;) {
@@ -91,25 +128,26 @@ function drawPage(
     cell(index + 4, 94, 16, day, '#DCE8F1', '#234466', size, true, true);
   });
 
-  rows.forEach(({ code, site, title, modality, phase, blocks }, index) => {
-    const y = 110 + ROW_HEIGHT * index;
+  let y = BODY_TOP;
+  rows.forEach(({ code, site, activityLines, height, modality, phase, blocks }, index) => {
     const background = index % 2 ? '#F2F7FA' : '#FFFFFF';
     const color = COLORS[phase % COLORS.length]!;
-    cell(0, y, ROW_HEIGHT, code, background, '#24384E', 9.2, true, true);
-    cell(1, y, ROW_HEIGHT, site, TINTS[phase % TINTS.length]!, '#24384E', 9.2, true);
-    cell(2, y, ROW_HEIGHT, title, background, '#192D45', 9.2);
-    cell(3, y, ROW_HEIGHT, modality, background, '#354B62', 8.6, false, true);
+    cell(0, y, height, code, background, '#24384E', 9.2, true, true);
+    cell(1, y, height, site, TINTS[phase % TINTS.length]!, '#24384E', 9.2, true);
+    cell(2, y, height, activityLines, background, '#192D45', ACTIVITY_FONT_SIZE);
+    cell(3, y, height, modality, background, '#354B62', 8.6, false, true);
     columns.forEach((_, columnIndex) => {
       const days = blocks[firstColumn + columnIndex] ?? 0;
-      cell(columnIndex + 4, y, ROW_HEIGHT, days ? `${days} d` : '', days ? color : background, '#FFFFFF', 9, true, true);
+      cell(columnIndex + 4, y, height, days ? `${days} d` : '', days ? color : background, '#FFFFFF', 9, true, true);
     });
+    y += height;
   });
 
-  const footer = 115 + ROW_HEIGHT * rows.length;
+  const footer = y + 5;
   box(MARGIN, footer, width, 15, '#EAF1F7');
   label(`${layout.rows.length} actividades  ·  ${layout.days} días de actividad en total  ·  d = días`,
     MARGIN, footer, width, 15, 8.6, '#234466', true);
-  label('Los bloques indican días programados. El alcance completo se consulta en el cronograma original.',
+  label('Los bloques indican días programados.',
     MARGIN, footer + 16, width, 12, 8.1, '#60758B');
   label(sheetCount ? `Anexo de fichas y bitácoras · ${sheetCount} fichas vinculadas` : 'Sin fichas vinculadas a este cronograma.',
     MARGIN, footer + 29, width, 12, 8.1, '#354B62', true);
@@ -118,11 +156,14 @@ function drawPage(
 export async function downloadGanttPdf({ printLayout: layout, sheets, definitions }: SchedulePrintReport): Promise<void> {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'letter', compress: true });
+  let firstPage = true;
   for (let start = 0; start < layout.columns.length; start += 18) {
     const columns = layout.columns.slice(start, start + 18);
-    for (let row = 0; row < layout.rows.length; row += 20) {
-      if (start > 0 || row > 0) doc.addPage('letter', 'landscape');
-      drawPage(doc, layout, layout.rows.slice(row, row + 20), columns, start, sheets.length);
+    const offsets = columnOffsets(doc, columns);
+    for (const rows of paginateRows(doc, layout.rows, offsets[3]! - offsets[2]!)) {
+      if (!firstPage) doc.addPage('letter', 'landscape');
+      drawPage(doc, layout, rows, columns, offsets, start, sheets.length);
+      firstPage = false;
     }
   }
   const reports = sheets.map((sheet) => {
