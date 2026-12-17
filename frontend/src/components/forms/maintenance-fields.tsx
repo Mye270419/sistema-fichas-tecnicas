@@ -7,7 +7,7 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 
 type TextField = {
-  key: 'brand' | 'serialNumber' | 'assetCode' | 'processor' | 'screen' | 'keyboard';
+  key: 'brand' | 'serialNumber' | 'assetCode' | 'processor' | 'ram' | 'internalStorage' | 'screen' | 'keyboard';
   maxLength: number;
   placeholder?: string;
 };
@@ -19,6 +19,8 @@ const IDENTITY_FIELDS: TextField[] = [
 ];
 const COMPUTER_FIELDS: TextField[] = [
   { key: 'processor', maxLength: 150, placeholder: 'Intel Core i5, AMD Ryzen 5…' },
+  { key: 'ram', maxLength: 120, placeholder: '16 GB DDR4' },
+  { key: 'internalStorage', maxLength: 500, placeholder: 'SSD NVMe de 512 GB y HDD de 1 TB' },
   { key: 'screen', maxLength: 200, placeholder: 'Marca, tipo y tamaño' },
   { key: 'keyboard', maxLength: 200, placeholder: 'Marca y tipo de conexión' },
 ];
@@ -68,6 +70,18 @@ export function MaintenanceFields({ value, showWork, closing, onChange }: Mainte
               onChange={(event) => change(key, event.target.value)}
             />
           ))}
+          {(isComputer || Boolean(value.linkedPrinters)) && (
+            <div className="sm:col-span-2">
+              <Textarea
+                label={MAINTENANCE_FIELDS.linkedPrinters}
+                placeholder="Una impresora por línea. Indica nombre, código de inventario o IP. Escribe «Ninguna» si corresponde."
+                rows={2}
+                maxLength={2000}
+                value={value.linkedPrinters ?? ''}
+                onChange={(event) => change('linkedPrinters', event.target.value)}
+              />
+            </div>
+          )}
           <div className="sm:col-span-2">
             <Textarea
               label={MAINTENANCE_FIELDS.peripherals}

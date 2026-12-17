@@ -24,8 +24,11 @@ export interface Maintenance {
   serialNumber?: string;
   assetCode?: string;
   processor?: string;
+  ram?: string;
+  internalStorage?: string;
   screen?: string;
   keyboard?: string;
+  linkedPrinters?: string;
   peripherals?: string;
   backupStatus: BackupStatus;
   backupName?: string;

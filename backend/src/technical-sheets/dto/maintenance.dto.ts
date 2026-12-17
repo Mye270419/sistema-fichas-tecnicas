@@ -30,11 +30,20 @@ export class MaintenanceDto {
   @OptionalText(150)
   processor?: string;
 
+  @OptionalText(120)
+  ram?: string;
+
+  @OptionalText(500)
+  internalStorage?: string;
+
   @OptionalText(200)
   screen?: string;
 
   @OptionalText(200)
   keyboard?: string;
+
+  @OptionalText(2000)
+  linkedPrinters?: string;
 
   @OptionalText(2000)
   peripherals?: string;

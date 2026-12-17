@@ -17,7 +17,8 @@ import { SheetExportActions } from '@/components/sheets/sheet-export-actions';
 import { buildExtraValueRows, detailSheetReport } from '@/lib/sheet-report';
 
 const EQUIPMENT_FIELDS = [
-  'equipmentType', 'brand', 'serialNumber', 'assetCode', 'processor', 'screen', 'keyboard', 'peripherals',
+  'equipmentType', 'brand', 'serialNumber', 'assetCode', 'processor', 'ram', 'internalStorage',
+  'screen', 'keyboard', 'linkedPrinters', 'peripherals',
 ] satisfies (keyof Maintenance)[];
 const BACKUP_FIELDS = ['backupStatus', 'backupName', 'backupSize', 'filesToKeep'] satisfies (keyof Maintenance)[];
 const WORK_FIELDS = ['resolution', 'installedPrograms', 'restored'] satisfies (keyof Maintenance)[];
